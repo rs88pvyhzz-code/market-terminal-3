@@ -362,7 +362,9 @@ def fetch_treasury(code,opts):
     this_year=dt.date.today().year;first=this_year-int(opts.years)-1
     with _TREASURY_LOCK:
       memo=_TREASURY_MEMO.get(first)
+      if isinstance(memo,Exception): raise memo   # already failed this run; do not repeat 75 s of retries per series
       if memo is None:
+       try:
         raws=[];flags=[]
         for y in range(first,this_year+1):
             url=('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/'
@@ -371,9 +373,17 @@ def fetch_treasury(code,opts):
             raw,cached,_=get_bytes(url,'ust_curve_'+str(y),opts.offline,opts.cache_hours if y==this_year else max(opts.cache_hours,720),stale_ok=False)
             raws.append(raw);flags.append(cached)
         memo=_TREASURY_MEMO[first]=(raws,all(flags))
+       except Exception as e:
+        _TREASURY_MEMO[first]=RuntimeError('US Treasury unavailable this run: '+str(e)[:120]);raise
     rows=_treasury_rows(memo[0],code)
     if len(rows)<2: raise RuntimeError('No data from US Treasury for '+code)
     return rows,memo[1],'downloaded from US Treasury'
+
+_SRC_FAILS={};_SRC_OK=set()
+def _source_dead(src): return _SRC_FAILS.get(src,0)>=3 and src not in _SRC_OK
+def _source_result(src,ok):
+    if ok: _SRC_OK.add(src);_SRC_FAILS[src]=0
+    else: _SRC_FAILS[src]=_SRC_FAILS.get(src,0)+1
 
 def fetch_fred(code,opts):
     """Official FRED API when FRED_API_KEY is set, else FRED's public CSV (not an official API; can change).
@@ -381,21 +391,26 @@ def fetch_fred(code,opts):
     start=(dt.date.today()-dt.timedelta(days=int(opts.years*365.25)+410)).isoformat()
     tag='_y'+str(opts.years);errors=[]
     key=os.environ.get('FRED_API_KEY','').strip()
-    if key:
+    if key and _source_dead('api'): errors.append('FRED API: skipped after repeated failures this run')
+    elif key:
         url='https://api.stlouisfed.org/fred/series/observations?'+urllib.parse.urlencode({'series_id':code,'api_key':key,'file_type':'json','observation_start':start})
         try:
             raw,cached,msg=get_bytes(url,'fredapi_'+code+tag,opts.offline,opts.cache_hours,stale_ok=False)
             out=_fred_rows_api(raw)
             if len(out)<2: raise RuntimeError('No data from FRED API '+code)
+            _source_result('api',True)
             return sorted(out,key=lambda r:r['date']),cached,msg
-        except Exception as e: errors.append('FRED API: '+_scrub(e,key))
+        except Exception as e: _source_result('api',False);errors.append('FRED API: '+_scrub(e,key))
     url='https://fred.stlouisfed.org/graph/fredgraph.csv?'+urllib.parse.urlencode({'id':code,'cosd':start})
-    try:
+    if _source_dead('csv'): errors.append('FRED CSV: skipped after repeated failures this run')
+    else:
+      try:
         raw,cached,msg=get_bytes(url,'fred_'+code+tag,opts.offline,opts.cache_hours,stale_ok=False)
         out=_fred_rows_csv(raw,code)
         if len(out)<2: raise RuntimeError('No data from FRED '+code)
+        _source_result('csv',True)
         return sorted(out,key=lambda r:r['date']),cached,msg
-    except Exception as e: errors.append('FRED CSV: '+_scrub(e,key))
+      except Exception as e: _source_result('csv',False);errors.append('FRED CSV: '+_scrub(e,key))
     if code in TREASURY_COLS:
         try: return fetch_treasury(code,opts)
         except Exception as e: errors.append('US Treasury: '+_scrub(e,key))

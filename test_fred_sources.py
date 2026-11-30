@@ -30,7 +30,7 @@ class Chain(unittest.TestCase):
     def setUp(self):
         self.orig, self.cache, self.env = bt.get_bytes, bt.CACHE, os.environ.get('FRED_API_KEY')
         self.tmp = tempfile.TemporaryDirectory(); bt.CACHE = pathlib.Path(self.tmp.name)
-        bt._TREASURY_MEMO.clear(); os.environ.pop('FRED_API_KEY', None)
+        bt._TREASURY_MEMO.clear(); bt._SRC_FAILS.clear(); bt._SRC_OK.clear(); os.environ.pop('FRED_API_KEY', None)
     def tearDown(self):
         bt.get_bytes, bt.CACHE = self.orig, self.cache
         os.environ.pop('FRED_API_KEY', None)
@@ -88,6 +88,28 @@ class Chain(unittest.TestCase):
         bt.get_bytes = self.orig
         with self.assertRaises(RuntimeError): bt.get_bytes('http://127.0.0.1:9/none', 'x', False, 0, stale_ok=False)
         self.assertTrue(bt.get_bytes('http://127.0.0.1:9/none', 'x', False, 0)[2].startswith('stale cache'))
+
+    def test_dead_sources_are_skipped_after_three_failures(self):
+        os.environ['FRED_API_KEY'] = KEY
+        bt.get_bytes = Fake({'api.stlouisfed.org': RuntimeError('timed out'), 'fredgraph.csv': RuntimeError('timed out'),
+                             'daily-treasury-rates': RuntimeError('timed out')})
+        for code in ('UNRATE', 'PAYEMS', 'CPIAUCSL', 'M2SL', 'FEDFUNDS', 'GDPC1'):
+            with self.assertRaises(RuntimeError): bt.fetch_fred(code, OPTS)
+        api = sum('api.stlouisfed' in u for u in bt.get_bytes.urls); csv_ = sum('fredgraph' in u for u in bt.get_bytes.urls)
+        self.assertEqual((api, csv_), (3, 3))     # tried 3 times each, then skipped for the other 3 series
+
+    def test_a_source_that_has_worked_is_never_skipped(self):
+        bt.get_bytes = Fake({'fredgraph.csv': FRED_CSV}); bt.fetch_fred('UNRATE', OPTS)
+        bt.get_bytes = Fake({'fredgraph.csv': RuntimeError('blip')})
+        for _ in range(5):
+            with self.assertRaises(RuntimeError): bt.fetch_fred('UNRATE', OPTS)
+        self.assertEqual(len(bt.get_bytes.urls), 5)
+
+    def test_failed_treasury_download_is_not_repeated_per_series(self):
+        bt.get_bytes = Fake({'fredgraph.csv': RuntimeError('x'), 'daily-treasury-rates': RuntimeError('x')})
+        for code in ('DGS1', 'DGS2', 'DGS3', 'DGS5', 'DGS7', 'DGS10'):
+            with self.assertRaises(RuntimeError): bt.fetch_fred(code, OPTS)
+        self.assertEqual(sum('daily-treasury' in u for u in bt.get_bytes.urls), 1)
 
 
 if __name__ == '__main__':
