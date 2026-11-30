@@ -45,6 +45,7 @@ jobs:
             .terminal_filings
             .terminal_research
             .terminal_sources
+            .terminal_cache/fred_*
           key: primary-sources-v21-${{ github.run_id }}
           restore-keys: primary-sources-v21-
 
