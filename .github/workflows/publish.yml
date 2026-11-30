@@ -45,7 +45,8 @@ jobs:
             .terminal_filings
             .terminal_research
             .terminal_sources
-            .terminal_cache/fred_*
+            .terminal_cache/fred*
+            .terminal_cache/ust_*
           key: primary-sources-v21-${{ github.run_id }}
           restore-keys: primary-sources-v21-
 
@@ -58,6 +59,8 @@ jobs:
       # One command: build, verify, post-process and apply the tab layout.
       # The order lives in build_site.py so the three workflows cannot drift apart.
       - name: Build and verify terminal
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: >-
           python build_site.py --output terminal.html --verify --
           --years 10

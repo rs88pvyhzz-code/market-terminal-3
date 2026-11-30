@@ -16,11 +16,13 @@ import concurrent.futures
 import csv
 import datetime as dt
 import io
+import os
 import json
 import math
 import pathlib
 import random
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -125,7 +127,7 @@ def safe_float(v):
 
 def rounded(v, d=5): return None if v is None else round(v, d)
 
-def get_bytes(url, key, offline=False, max_age_hours=4):
+def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True):
     CACHE.mkdir(exist_ok=True)
     file=CACHE / (key + '.bin')
     if file.exists() and (offline or time.time()-file.stat().st_mtime < max_age_hours*3600):
@@ -144,7 +146,7 @@ def get_bytes(url, key, offline=False, max_age_hours=4):
         except Exception as exc:
             last_error=exc
             if n<2: time.sleep(0.6*(2**n))
-    if file.exists(): return file.read_bytes(), True, 'stale cache after fetch failed: '+str(last_error)
+    if stale_ok and file.exists(): return file.read_bytes(), True, 'stale cache after fetch failed: '+str(last_error)
     raise RuntimeError(str(last_error))
 
 CNBC_UK10Y='https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?'+urllib.parse.urlencode(
@@ -319,23 +321,95 @@ def parse_boe(opts):
     rows.sort(key=lambda r:r['date'])
     return rows,cached,msg
 
-def fetch_fred(code,opts):
-    # FRED public graph CSV is NOT the official API; this can change.
-    start=(dt.date.today()-dt.timedelta(days=int(opts.years*365.25)+410)).isoformat()
-    url='https://fred.stlouisfed.org/graph/fredgraph.csv?'+urllib.parse.urlencode({'id':code,'cosd':start})
-    raw,cached,msg=get_bytes(url,'fred_'+code+'_y'+str(opts.years),opts.offline,opts.cache_hours)
-    reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig',errors='replace')))
+def _fred_rows_csv(raw,code):
     out=[]
-    for r in reader:
+    for r in csv.DictReader(io.StringIO(raw.decode('utf-8-sig',errors='replace'))):
         date=r.get('observation_date') or r.get('DATE') or r.get('date')
         v=safe_float(r.get(code))
         if date and v is not None:
             try: dt.date.fromisoformat(date)
             except ValueError: continue
             out.append({'date':date,'value':v})
-    if len(out)<2: raise RuntimeError('No data from FRED '+code)
-    out.sort(key=lambda r:r['date'])
-    return out,cached,msg
+    return out
+
+def _fred_rows_api(raw):
+    out=[]
+    for o in json.loads(raw.decode('utf-8')).get('observations',[]):
+        date=o.get('date');v=safe_float(o.get('value'))  # FRED marks a missing value '.'
+        if date and v is not None:
+            try: dt.date.fromisoformat(date)
+            except ValueError: continue
+            out.append({'date':date,'value':v})
+    return out
+
+# Daily par yield curve published by the US Treasury; FRED's DGS* series are this same data.
+TREASURY_COLS={'DGS1':'1 Yr','DGS2':'2 Yr','DGS3':'3 Yr','DGS5':'5 Yr','DGS7':'7 Yr','DGS10':'10 Yr','DGS20':'20 Yr','DGS30':'30 Yr'}
+_TREASURY_MEMO={}
+_TREASURY_LOCK=threading.Lock()
+
+def _treasury_rows(raw_by_year,code):
+    col=TREASURY_COLS[code];out={}
+    for raw in raw_by_year:
+        for r in csv.DictReader(io.StringIO(raw.decode('utf-8-sig',errors='replace'))):
+            try: day=dt.datetime.strptime((r.get('Date') or '').strip(),'%m/%d/%Y').date().isoformat()
+            except ValueError: continue
+            v=safe_float((r.get(col) or '').strip())
+            if v is not None: out[day]=v
+    return [{'date':d,'value':v} for d,v in sorted(out.items())]
+
+def fetch_treasury(code,opts):
+    if code not in TREASURY_COLS: raise RuntimeError('No US Treasury series for '+code)
+    this_year=dt.date.today().year;first=this_year-int(opts.years)-1
+    with _TREASURY_LOCK:
+      memo=_TREASURY_MEMO.get(first)
+      if memo is None:
+        raws=[];flags=[]
+        for y in range(first,this_year+1):
+            url=('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/'
+                 +str(y)+'/all?'+urllib.parse.urlencode({'type':'daily_treasury_yield_curve','field_tdr_date_value':y,'page':'','_format':'csv'}))
+            # Completed years never change, so reuse them for a month; only the current year must be fresh.
+            raw,cached,_=get_bytes(url,'ust_curve_'+str(y),opts.offline,opts.cache_hours if y==this_year else max(opts.cache_hours,720),stale_ok=False)
+            raws.append(raw);flags.append(cached)
+        memo=_TREASURY_MEMO[first]=(raws,all(flags))
+    rows=_treasury_rows(memo[0],code)
+    if len(rows)<2: raise RuntimeError('No data from US Treasury for '+code)
+    return rows,memo[1],'downloaded from US Treasury'
+
+def fetch_fred(code,opts):
+    """Official FRED API when FRED_API_KEY is set, else FRED's public CSV (not an official API; can change).
+    If those fail, US Treasury yields come from the Treasury itself, then any saved copy (marked stale)."""
+    start=(dt.date.today()-dt.timedelta(days=int(opts.years*365.25)+410)).isoformat()
+    tag='_y'+str(opts.years);errors=[]
+    key=os.environ.get('FRED_API_KEY','').strip()
+    if key:
+        url='https://api.stlouisfed.org/fred/series/observations?'+urllib.parse.urlencode({'series_id':code,'api_key':key,'file_type':'json','observation_start':start})
+        try:
+            raw,cached,msg=get_bytes(url,'fredapi_'+code+tag,opts.offline,opts.cache_hours,stale_ok=False)
+            out=_fred_rows_api(raw)
+            if len(out)<2: raise RuntimeError('No data from FRED API '+code)
+            return sorted(out,key=lambda r:r['date']),cached,msg
+        except Exception as e: errors.append('FRED API: '+_scrub(e,key))
+    url='https://fred.stlouisfed.org/graph/fredgraph.csv?'+urllib.parse.urlencode({'id':code,'cosd':start})
+    try:
+        raw,cached,msg=get_bytes(url,'fred_'+code+tag,opts.offline,opts.cache_hours,stale_ok=False)
+        out=_fred_rows_csv(raw,code)
+        if len(out)<2: raise RuntimeError('No data from FRED '+code)
+        return sorted(out,key=lambda r:r['date']),cached,msg
+    except Exception as e: errors.append('FRED CSV: '+_scrub(e,key))
+    if code in TREASURY_COLS:
+        try: return fetch_treasury(code,opts)
+        except Exception as e: errors.append('US Treasury: '+_scrub(e,key))
+    for name,parse in (('fredapi_',_fred_rows_api),('fred_',None)):  # last resort: any saved copy, flagged stale
+        f=CACHE/(name+code+tag+'.bin')
+        if f.exists():
+            try:
+                raw=f.read_bytes();out=parse(raw) if parse else _fred_rows_csv(raw,code)
+                if len(out)>=2: return sorted(out,key=lambda r:r['date']),True,'stale cache after fetch failed: '+'; '.join(errors)
+            except Exception: pass
+    raise RuntimeError('; '.join(errors) or 'No FRED data for '+code)
+
+def _scrub(exc,secret):
+    t=str(exc);return t.replace(secret,'***') if secret else t
 
 def derived_yoy(rows,offset):
     # Calendar series: monthly offset 12 and quarterly offset 4.
