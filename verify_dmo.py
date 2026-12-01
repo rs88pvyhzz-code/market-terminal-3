@@ -26,9 +26,10 @@ for(const g of rows){if(g.indexLinked)continue;total++;
  if(review){reviewRestricted.push({isin:g.isin,reason:review});if(giltAutoEligible(g)||giltRankingValue(g,{net:1000,model:{ytm:1000}},'net')!==null)throw Error('Review exclusion failed '+g.isin);}
  else eligible++;
  if(!review&&(!v||Math.abs(n0-v.ytm)>1e-6||!(n40<=n0+1e-6)||!Number.isFinite(n40/.6)))throw Error('Yield regression '+g.isin);
- const cf=giltCashflows(g,g.asOf,true);if(cf&&Math.abs(cf.accrued-(g.askDirty-g.askClean))<.0005)reconciled++;else {exceptions.push({isin:g.isin,name:g.name});if(!review)failures.push({isin:g.isin,name:g.name,quoteDate:g.asOf,coupon:g.coupon,maturity:g.maturity,askClean:g.askClean,askDirty:g.askDirty,dmoAccrued:+(g.askDirty-g.askClean).toFixed(5),modelAccrued:cf?+cf.accrued.toFixed(5):null,gap:cf?+(cf.accrued-(g.askDirty-g.askClean)).toFixed(5):null,exDividend:cf?cf.exDividend:null,settlement:cf?cf.settlement:null});}
+ const dp=Math.max(0,(String(g.askClean).split('.')[1]||'').length),tol=dp<=2?.0051:.0005; // clean price quoted to 2 dp is only known to +-0.005, so dirty-clean is too
+ const cf=giltCashflows(g,g.asOf,true);if(cf&&Math.abs(cf.accrued-(g.askDirty-g.askClean))<tol)reconciled++;else {exceptions.push({isin:g.isin,name:g.name});if(!review)failures.push({isin:g.isin,name:g.name,quoteDate:g.asOf,coupon:g.coupon,maturity:g.maturity,askClean:g.askClean,askDirty:g.askDirty,dmoAccrued:+(g.askDirty-g.askClean).toFixed(5),modelAccrued:cf?+cf.accrued.toFixed(5):null,gap:cf?+(cf.accrued-(g.askDirty-g.askClean)).toFixed(5):null,exDividend:cf?cf.exDividend:null,settlement:cf?cf.settlement:null});}
 }
-if(failures.length)throw Error('Unrestricted accrued interest does not reconcile for '+failures.length+' gilt(s): '+JSON.stringify(failures,null,1));
+if(failures.length){const NL=String.fromCharCode(10);throw Error('Unrestricted accrued interest does not reconcile for '+failures.length+' gilt(s):'+NL+failures.map(f=>[f.isin,f.name,'cpn '+f.coupon,'clean '+f.askClean,'dmoAccr '+f.dmoAccrued,'model '+f.modelAccrued,'gap '+f.gap,'exDiv '+f.exDividend,'settle '+f.settlement].join(' | ')).join(NL));}
 if(reconciled/total<.95)throw Error('Accrued reconciliation failed');
 console.log('Current official DMO quotes: '+eligible+' unrestricted gilt gross/net/zero-tax/gross-equivalent checks pass; '+reviewRestricted.length+' review-restricted gilts excluded from automation; accrued reconciles '+reconciled+'/'+total);
 console.log(JSON.stringify({conventional:total,eligibleForAutomaticSelection:eligible,reviewRestricted,accruedReconciled:reconciled,modelConventionExceptions:exceptions}));
@@ -37,5 +38,5 @@ with tempfile.NamedTemporaryFile('w',suffix='.js') as f:
  f.write(js);f.flush();result=subprocess.run(['node',f.name],text=True,capture_output=True)
  if result.returncode:
   # Show why the gilt maths check failed (it was hidden before), then fail the run.
-  print('GILT MATHS CHECK FAILED (node exit %d)'%result.returncode);print(result.stderr[-3000:]);print(result.stdout[-1000:]);sys.exit(1)
+  print('GILT MATHS CHECK FAILED (node exit %d)'%result.returncode);print('\n'.join(l for l in result.stderr.splitlines() if not l.startswith('    at ')));print(result.stdout[-1000:]);sys.exit(1)
  print(result.stdout);d['yieldValidation']=json.loads(result.stdout.strip().splitlines()[-1]);path.write_text(json.dumps(d,indent=2)+'\n')
