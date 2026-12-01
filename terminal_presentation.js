@@ -362,12 +362,19 @@ function mktUkTime(tz,hm,now){
   let t=hm[0]*60+hm[1]-(loc.mins-uk.mins+(loc.day>uk.day?1440:loc.day<uk.day?-1440:0));
   t=(t+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
 }
-function mktStatus(m,tradingDay,now){
+function mktStatus(m,tradingDay,now,snap){
+  // snap = when this page's data was generated. A quote older than today is only "no trading" if the
+  // snapshot was taken well after today's open; otherwise the page itself is out of date, not the market.
   const l=mktLocal(m.tz,now),o=m.open[0]*60+m.open[1],c=m.close[0]*60+m.close[1];
   if(l.wd==='Sat'||l.wd==='Sun')return {t:m.name+' closed · weekend',k:'closed'};
   if(m.hol.includes(l.day))return {t:m.name+' closed today · public holiday',k:'closed'};
   if(l.mins<o)return {t:m.name+' opens '+mktUkTime(m.tz,m.open,now)+' UK',k:'pre'};
-  if(tradingDay&&tradingDay<l.day&&l.mins>=o+30)return {t:'No '+m.name+' trading today',k:'closed'};
+  const old=!!(tradingDay&&tradingDay<l.day);
+  if(old){
+    const s=snap&&!isNaN(snap)?mktLocal(m.tz,snap):null;
+    if(s&&s.day===l.day&&s.mins>=o+30)return {t:'No '+m.name+' trading today',k:'closed'};
+    return {t:m.name+(l.mins>=c?' closed':' open')+' · showing last close',k:'stale'};
+  }
   if(l.mins>=c)return {t:m.name+' closed for the day',k:'closed'};
   return {t:m.name+' open',k:'open'};
 }
@@ -380,9 +387,11 @@ function markPulseSessions(){
     if(!m){if(tag)tag.remove();return}
     const sym={London:/EMIM/i.test(label)?'EMIM.L':'^FTSE','New York':/nasdaq/i.test(label)?'^IXIC':'^GSPC',Europe:'^STOXX',Tokyo:'^N225'}[m.name];
     const q=typeof qMap!=='undefined'?qMap.get(sym):null;
-    const st=mktStatus(m,q&&q.tradingDay,now);
+    const snap=(typeof D!=='undefined'&&D&&D.generatedAt)?Date.parse(String(D.generatedAt).replace(' UTC','Z').replace(' ','T')):NaN;
+    const st=mktStatus(m,q&&q.tradingDay,now,snap);
     if(!tag){tag=document.createElement('div');tag.className='mkt-session';tile.append(tag)}
     if(tag.textContent!==st.t)tag.textContent=st.t;
+    tag.title=st.k==='stale'?'The market is trading, but this page was generated before today\'s session. It refreshes with the next scheduled update.':'';
     tag.dataset.state=st.k;tag.classList.remove('layout-hidden');
   });
 }
