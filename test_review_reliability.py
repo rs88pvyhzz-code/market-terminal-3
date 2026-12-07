@@ -21,6 +21,11 @@ class ReviewReliability(unittest.TestCase):
     def test_real_financial_evidence_still_significant(self):
         self.assertIn('market_moving',self.news('Microsoft shares plunge 8% after results')['categories'])
         self.assertTrue(self.news('Federal Reserve cuts interest rates',official=True,**{})['briefingEligible'])
+    def test_material_unknown_issuer_is_not_blocked_by_relevance_gate(self):
+        for title in ['Acme CEO issues profit warning','Acme withdraws annual guidance','Acme CEO announces acquisition for $5 billion']:
+            item=self.news(title)
+            self.assertTrue(item['briefingEligible'],title)
+            self.assertIn('market_moving',item['categories'],title)
     def test_covered_universe_does_not_expand_personal_watchlist(self):
         p={'generatedAt':'2026-12-07 21:00 UTC','personalWatchlist':[{'symbol':'SHEL.L','name':'Shell plc'}],'companies':[{'symbol':'MSFT','name':'Microsoft Corporation'}],
            'news':[dict(title=t,url='https://example.org/'+str(i),published='2026-12-07 19:00 UTC',retrievedAt='2026-12-07T20:00:00Z',source='Fixture') for i,t in enumerate(['Shell announces earnings','Microsoft announces earnings'])]}

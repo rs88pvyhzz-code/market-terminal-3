@@ -93,8 +93,9 @@ def classify(item, now, watch_names=()):
     covered=any(n and re.search(r'\b'+re.escape(n.lower())+r'\b',text) for n in watch_names)
     leadership=bool(re.search(r'\b(ceo|chief executive|chairman|chairwoman)\b',text))
     financial=bool(re.search(r'\b(markets?|stocks?|shares?|earnings|bonds?|yields?|inflation|cpi|gdp|payrolls|central bank|federal reserve|bank of england|ecb|commodit\w*|oil|brent|gold|sterling|dollar|euro|tariffs?|financial regulation)\b',text))
-    item['briefingEligible']=bool(item.get('official') or covered or financial and not leadership)
-    item['relevanceReason']='Covered issuer' if covered else 'Official source' if item.get('official') else 'Financial-market subject' if financial and not leadership else 'No verified investment-universe relevance for the briefing'
+    material_evidence=significance_evidence(item,text)
+    item['briefingEligible']=bool(item.get('official') or covered or material_evidence or financial and not leadership)
+    item['relevanceReason']='Covered issuer' if covered else 'Official source' if item.get('official') else 'Documented financial significance criterion' if material_evidence else 'Financial-market subject' if financial and not leadership else 'No verified investment-universe relevance for the briefing'
 
     for key,pattern,weight in RULES:
         if re.search(pattern,text):cats.append(key);score+=weight;reasons.append(f'{CATEGORIES[key]} (+{weight})')
@@ -102,7 +103,7 @@ def classify(item, now, watch_names=()):
     if re.search(r'\b(oil|gold|currency|stocks|markets?|vix|sterling|dollar)\b',text):score+=20;reasons.append('Market/commodity relevance (+20)')
     if item.get('official'):score+=5;reasons.append('Primary source (+5)')
     if re.search(r'\b(oil|gold|currency|stocks|markets?|vix|sterling|dollar|yields?)\b',text) and re.search(r'\b(surge|slump|rally|rout|plunge|jump|rebound|record|tumble|spike|soar)\w*\b',text):score+=20;reasons.append('Movement wording (+20); not significance evidence')
-    evidence=significance_evidence(item,text)
+    evidence=material_evidence
     if evidence:cats.insert(0,'market_moving')
     reasons=['Topic/relevance: '+reason for reason in reasons]+['Significance: '+reason for reason in evidence]
     if not cats:cats=['corporate']
