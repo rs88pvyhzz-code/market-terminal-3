@@ -15,6 +15,7 @@ with sync_playwright() as p:
     page.route('http://localhost:8765/**',lambda r:r.fulfill(body=html,content_type='text/html'))
     page.goto('http://localhost:8765/',wait_until='domcontentloaded',timeout=120000)
     assert page.evaluate('__review.print({title:"GDP monthly estimate, UK",region:"UK"})') is None
+    assert page.locator('#r24-developments .r24-content').inner_text().strip(), 'Briefing must show evidence or an honest coverage notice'
     assert page.locator('#r24-developments').get_by_text(re.compile('Promise Keepers',re.I)).count()==0
     assert page.locator('#freshness-strip').get_by_text(re.compile('US curve')).count()==1
     page.locator('#tab-economics').click();page.get_by_role('button',name='All verified releases').click()
