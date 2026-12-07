@@ -110,6 +110,7 @@ function r24LatestPrint(e){
 function r24CalendarTable(host,events,overview=false){
   const rows=events.map(e=>{
     const source=r24Link(e.source||'Official calendar',e.url);
+    if(e.retrievedAt)source.title='Calendar retrieved '+e.retrievedAt+(e.recovered?' · recovered cached schedule':'');
     const latest=r24LatestPrint(e);
     const latestCell=latest?latest.text:'Unavailable for this release';
     return overview?[e.date+' · '+(e.time||'Time unavailable'),e.region==='EU'?'Euro area':e.region,r24Link(e.title,e.url),latestCell]:[e.date,e.time||'Unavailable',e.region==='EU'?'Euro area':e.region,r24Link(e.title,e.url),latestCell,source];

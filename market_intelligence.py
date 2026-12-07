@@ -426,8 +426,15 @@ def collect_calendar(core,opts):
     ]
     for name,url,parser in feeds:
         try:
-            raw,c,msg=core.get_bytes(url,'official_calendar_'+name.lower().replace(' ','_'),opts.offline,opts.cache_hours)
+            key='official_calendar_'+name.lower().replace(' ','_')
+            raw,c,msg=core.get_bytes(url,key,opts.offline,opts.cache_hours)
             rows=parser(raw)
+            try:retrieved=dt.datetime.fromtimestamp((core.CACHE/(key+'.bin')).stat().st_mtime,dt.timezone.utc).isoformat()
+            except (AttributeError,OSError):retrieved=None
+            for row in rows:
+                if retrieved:row['retrievedAt']=retrieved
+                row['recovered']=bool(opts.offline or 'stale cache' in msg)
+
             out.extend(rows);n_cached+=int(c)
             if not rows:warnings.append(name+' calendar: no future dated releases verified')
             if 'stale cache' in msg:warnings.append(name+' calendar: stale cached schedule')
