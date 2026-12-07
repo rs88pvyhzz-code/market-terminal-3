@@ -13,7 +13,8 @@
     ['Prices',latest(D.quotes,function(x){return x.asOf;}),1,3],
     ['Gilts',latest(D.gilts,function(x){return x.asOf;}),1,3],
     ['US Treasuries',latest(D.us_treasuries,function(x){return x.asOf;}),2,4],
-    ['Yield curves',latest(D.uk_rates,function(x){return x.date;}),3,6],
+    ['UK spot curve',latest(D.uk_rates,function(x){return Number.isFinite(x.gilt10y)?x.date:null;}),3,6],
+    ['US curve',latest(D.us_rates,function(x){return Number.isFinite(x.DGS10)?x.date:null;}),2,4],
     ['News',latest(D.news,function(x){return x.published;}),2,5]
   ];
   function paint(){

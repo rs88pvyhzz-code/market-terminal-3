@@ -99,22 +99,26 @@ const R24_PRINT_SERIES=[
 function r24LatestPrint(e){
   if(e.previous!==null&&e.previous!==undefined&&e.previous!=='')return {text:typeof e.previous==='number'?fmt(e.previous,2):String(e.previous),title:'Supplied with the calendar entry'};
   if(/update on progress|transformation|methodolog|consultation/i.test(e.title||''))return null; // not a statistical print
+  if(/gdp|gross domestic/i.test(e.title||'')&&/monthly/i.test(e.title||''))return null; // Quarterly GDP is not a monthly GDP observation.
   const rule=R24_PRINT_SERIES.find(([re])=>re.test(e.title||''));if(!rule)return null;
   const nameRe=rule[1][e.region];if(!nameRe)return null;
   const series=(D.macro||[]).find(m=>nameRe.test(m.name||'')&&Number.isFinite(Number(m.value)));if(!series)return null;
   const unit=series.unit==='%'||/%/.test(series.unit||'')?'%':series.unit==='k'?'k jobs':(series.unit?' '+series.unit:'');
-  const period=String(series.period||series.date||'').slice(0,7);
+  const period=String(series.period||series.date||'');
   return {text:fmt(Number(series.value),2)+unit+(period?' · '+period:''),title:series.name+(series.source?' · '+series.source:'')};
 }
 function r24CalendarTable(host,events,overview=false){
   const rows=events.map(e=>{
     const source=r24Link(e.source||'Official calendar',e.url);
     const latest=r24LatestPrint(e);
-    const latestCell=latest?latest.text:'Not a tracked series';
+    const latestCell=latest?latest.text:'Unavailable for this release';
     return overview?[e.date+' · '+(e.time||'Time unavailable'),e.region==='EU'?'Euro area':e.region,r24Link(e.title,e.url),latestCell]:[e.date,e.time||'Unavailable',e.region==='EU'?'Euro area':e.region,r24Link(e.title,e.url),latestCell,source];
   });
   const table=r24Table(host,overview?['Date / time','Country','Indicator','Latest print']:['Date','Time','Country','Indicator','Latest print','Source'],rows,'r24-calendar-table');
   events.forEach((e,i)=>{const row=table.tBodies[0].rows[i];if(r24MajorEvent(e))row.classList.add('r24-major-event');const latest=r24LatestPrint(e);if(!latest)row.cells[overview?3:4].classList.add('r24-untracked');else row.cells[overview?3:4].title=latest.title;});
+  const blsMissing=(D.warnings||[]).some(w=>/^BLS calendar:/i.test(w));
+  if(blsMissing)host.append(el('p','note data-warning calendar-coverage','US calendar coverage is partial: BLS schedule unavailable. Federal Reserve and BEA events are shown where retrieved; inflation and employment dates are not inferred.'));
+  if(!(D.calendar||[]).some(e=>e.region==='US')&&!blsMissing)host.append(el('p','note data-warning calendar-coverage','US calendar coverage unavailable in this snapshot.'));
   if(!events.length)host.append(el('p','note','No verified scheduled releases are available for this selection.'));
   else if(!host.querySelector('.r24-calendar-key'))host.append(el('p','note r24-calendar-key','Latest print is the most recent official value of the series the release will update, from Economic indicators. Consensus forecasts are not published free and are not shown; the new figure appears in Economic indicators after release.'));
 }
@@ -130,7 +134,7 @@ function r24Conditions(host){
   r24Table(host,['Indicator','Latest observation','Change / context','Date'],[
     ['Volatility',vix?'VIX '+fmt(vix.price,2):'Unavailable',vix?pc(vix.changePct):'Unavailable',vix?dm(vix.asOf):'Unavailable'],
     ['Market breadth',list(breadth.map(b=>b.name+': '+b.advancers+' up / '+b.decliners+' down')),list(breadth.map(b=>b.above200+'/'+b.eligible200+' above 200D')),list(bdates)],
-    ['Sovereign yields / curve',list([u?'UK 10Y '+fmt(u.gilt10y,2)+'%':'UK unavailable',s?'US 10Y '+fmt(s.DGS10,2)+'%':'US unavailable','US 10Y−2Y '+curve]),list([u&&p?sg((u.gilt10y-p.gilt10y)*100)+' bp since '+dm(p.date):'Unavailable',s&&t?sg((s.DGS10-t.DGS10)*100)+' bp since '+dm(t.date):'Unavailable','']),list([u?dm(u.date):'Unavailable',s?dm(s.date):'Unavailable',''])],
+    ['Sovereign yields / curve',list([u?'UK BoE spot 10Y '+fmt(u.gilt10y,2)+'%':'UK unavailable',s?'US 10Y '+fmt(s.DGS10,2)+'%':'US unavailable','US 10Y−2Y '+curve]),list([u&&p?sg((u.gilt10y-p.gilt10y)*100)+' bp since '+dm(p.date):'Unavailable',s&&t?sg((s.DGS10-t.DGS10)*100)+' bp since '+dm(t.date):'Unavailable','']),list([u?dm(u.date):'Unavailable',s?dm(s.date):'Unavailable',''])],
     ['Credit spreads',list(credit.map(c=>c.name+' '+fmt(c.latestBp,0)+' bp')),list(credit.map(c=>'1M '+(c.change30Bp>0?'+':'')+fmt(c.change30Bp,0)+' bp')),list(credit.map(c=>dm(c.date)))]
   ],'r24-conditions-table');
 }
@@ -140,7 +144,7 @@ function r24Conditions(host){
 // the DMO spread cancels. Low-coupon gilts (<2%) are excluded: their yields are
 // depressed by tax-driven retail demand. Falls back to the BoE 10Y zero-coupon spot.
 function r24DmoTenYear(){
-  const gilts=(D.gilts||[]).filter(g=>g.quoted&&!g.indexLinked&&g.coupon>=2&&!(typeof GILT_YIELD_REVIEW!=='undefined'&&GILT_YIELD_REVIEW[g.isin]));
+  const gilts=(D.gilts||[]).filter(g=>g.quoted&&!g.indexLinked&&g.coupon>=2&&!(typeof giltYieldReviewReason==='function'&&giltYieldReviewReason(g)));
   if(!gilts.length||typeof giltValuation!=='function')return null;
   const asOf=gilts[0].asOf,target=giltDay(asOf);if(!target)return null;target.setUTCFullYear(target.getUTCFullYear()+10);
   const g=gilts.filter(x=>x.asOf===asOf).sort((a,b)=>Math.abs(giltDay(a.maturity)-target)-Math.abs(giltDay(b.maturity)-target))[0];

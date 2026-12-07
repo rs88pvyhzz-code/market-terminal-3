@@ -177,10 +177,13 @@ def annualised_performance(points, years):
 def attach(fund, quote, points, quote_as_history=False):
     if not quote:
         fund['quoteStatus'] = 'Unavailable'
+        fund['listingStatus']='No validated provider quote; verify the issuer listing before using this catalogue ticker.'
         return
     fund['quote'] = {k: quote.get(k) for k in (
         'symbol', 'currency', 'price', 'changePct', 'asOf', 'source', 'cached',
-        'adjustedAvailable','tradingDay','quoteAfterRegularClose')}
+        'adjustedAvailable','tradingDay','quoteAfterRegularClose','anomalyWarning','historyWarning')}
+    fund['listingStatus']='Provider quote available; listing identity remains subject to issuer evidence'
+    fund['historyWarning']=quote.get('anomalyWarning') or quote.get('historyWarning') or ''
     fund['quoteStatus'] = 'Quoted' if quote.get('price') is not None else 'Unavailable'
     bases = []
     periods={}

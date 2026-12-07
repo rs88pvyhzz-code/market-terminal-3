@@ -27,8 +27,8 @@ jobs:
     timeout-minutes: 50
     env:
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-      # Older site used to seed empty caches. Set to 'none' once this site holds its own history.
-      MT_SEED_PAGES: https://rs88pvyhzz-code.github.io/Market-terminal-2/
+      # Current-site and Actions caches retain history; the retired predecessor is not fetched.
+      MT_SEED_PAGES: none
     environment:
       name: github-pages
       url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}

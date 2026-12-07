@@ -577,6 +577,7 @@ function cleanReading(){
   for(const id of DROP_SECTIONS){const n=$L(id);if(n)n.classList.add('layout-hidden');}
   stage.querySelectorAll('.r24-calendar-key,.r28-gilt-advanced,.r28-more').forEach(n=>{if(!n.closest('#view-quality'))n.classList.add('layout-hidden');});
   stage.querySelectorAll('p,.note,.mini,small').forEach(n=>{
+    if(n.matches('.data-warning,.calendar-coverage,#gilt-yield-review,.r210-official-yield-lag')){n.classList.remove('layout-hidden','rd-gone');return;}
     if(n.dataset.cleanChecked===n.textContent)return;n.dataset.cleanChecked=n.textContent;
     if(n.closest('.metric-commentary,#company-coverage-gaps,#news-visit-controls,#view-quality,table,label,button,select,summary,h1,h2,h3,h4,.news-item,.r24-item,.r23-observation,.layout-group-head,#layout-bond-tabs,.mt-reading-note,.r213-company-evidence,.company-story,.research-warning,.mt-inline-notice'))return;
     const text=n.textContent.trim();if(!text)return;
@@ -594,7 +595,7 @@ function cleanReading(){
   });
   // Tile captions that only explain (no figure or date) go; captions with data stay.
   stage.querySelectorAll(TILE_GRIDS.split(',').map(g=>g+' > * > :nth-child(n+3)').join(',')).forEach(n=>{
-    if(n.closest('#view-quality,.metric-commentary')||n.classList.contains('mkt-session'))return;
+    if(n.closest('#view-quality,.metric-commentary')||n.matches('.data-warning,.calendar-coverage,#gilt-yield-review,.r210-official-yield-lag')||n.classList.contains('mkt-session'))return;
     if(n.children.length===0&&!/\d/.test(n.textContent))n.classList.add('layout-hidden');
   });
   $L('company-dates')?.classList.add('layout-hidden');
