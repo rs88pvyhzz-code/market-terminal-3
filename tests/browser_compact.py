@@ -72,6 +72,7 @@ with sync_playwright() as p:
             page.reload(wait_until='domcontentloaded')
             page.locator('#tab-companies').dispatch_event('click');page.locator('#company-pick').select_option('SHEL.L');page.locator('#research-tab-0').click()
             page.wait_for_timeout(200)
+            page.locator('#company-news-list .news-new').first.wait_for(state='attached',timeout=5000)
             assert page.locator('#company-news-list .news-new').count()>0
             page.locator('#tab-overview').dispatch_event('click')
             # Terminal 3 intentionally removed the visit-marker controls.

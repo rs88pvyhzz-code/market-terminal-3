@@ -100,6 +100,10 @@ etfDetails=function(){
  etfOriginalDetails();renderEtfStructure();renderEtfIssuerVerified();renderSameIndexETFs();
  const f=ETF_BY_SYMBOL.get(etfState.selected);if(!f)return;
  // Keep the newer unique quote/source information inside the original text areas.
+ let coverage=$('etf-selected-coverage');
+ if(!coverage){coverage=el('p','note data-warning');coverage.id='etf-selected-coverage';$('etf-selected-meta').after(coverage);}
+ coverage.textContent=[!f.quote?.price?(f.listingStatus||'No validated quote/history for this catalogue ticker; verify issuer listing.'):'',f.historyWarning||f.quote?.anomalyWarning||''].filter(Boolean).join(' · ');
+ coverage.hidden=!coverage.textContent;
  const q=f.quote;if(q?.price!=null)$('etf-selected-meta').append(document.createTextNode(' · Last quote '+fmt(q.price/(['GBp','GBX'].includes(q.currency)?100:1),2)+' '+(['GBp','GBX'].includes(q.currency)?'GBP':q.currency||'')+' · '+(q.asOf||'Quote date unavailable')+' · '+(q.source||'Source unavailable')));
  const one=f.returnPeriods?.['1Y'];
  if(one)$('etf-selected-meta').append(document.createTextNode(' · Table 1Y '+one.basis+' '+one.start+' to '+one.end+' ('+(f.returnEndSource||'historical chart')+')'));
@@ -118,7 +122,7 @@ etfDetails=function(){
  }
 };
 function etfV5PickMain(){
-  const all=etfFiltered().filter(etfIsConventional);
+  const all=etfFiltered().filter(etfIsConventional).filter(f=>D.demo||$('etf-search')?.value.trim()||f.symbol===etfState.selected||Number.isFinite(f.quote?.price)&&f.quote.price>0);
   const groups=new Map();
   for(const f of all){
     const key=etfMarketGroup(f);

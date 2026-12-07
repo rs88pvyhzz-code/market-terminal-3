@@ -25,7 +25,7 @@ class RecoveryTests(unittest.TestCase):
                'attempts': {'A': '2026-11-16', 'C': '2026-11-16'}}
         def get(request, timeout):
             return io.BytesIO(json.dumps(old if 'Market-terminal-2' in request.full_url else new).encode())
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/market-terminal-3'}), \
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/market-terminal-3', 'MT_SEED_PAGES':'https://rs88pvyhzz-code.github.io/Market-terminal-2/'}), \
              patch.object(market_fundamentals.urllib.request, 'urlopen', side_effect=get):
             merged = market_fundamentals.previous_site_snapshot()
         self.assertEqual(set(merged['records']), {'A','B','C'})
@@ -41,7 +41,7 @@ class RecoveryTests(unittest.TestCase):
         def get(request, timeout):
             visited.append(request.full_url)
             return io.BytesIO(json.dumps(old if 'Market-terminal-2' in request.full_url else new).encode())
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'owner/market-terminal-3'}), \
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'owner/market-terminal-3', 'MT_SEED_PAGES':'https://rs88pvyhzz-code.github.io/Market-terminal-2/'}), \
              patch.object(company_profiles.urllib.request, 'urlopen', side_effect=get):
             merged = company_profiles._restore_published()
         self.assertTrue(any('/Market-terminal-2/' in u for u in visited))
@@ -56,7 +56,7 @@ class RecoveryTests(unittest.TestCase):
             'checkedAt': '2026-11-16T10:00:00+00:00'}}, 'attempts': {}}
         def get(request, timeout):
             return io.BytesIO(json.dumps(old if '/Market-terminal-2/' in request.full_url else new).encode())
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/market-terminal-3'}), \
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/market-terminal-3', 'MT_SEED_PAGES':'https://rs88pvyhzz-code.github.io/Market-terminal-2/'}), \
              patch.object(company_profiles.urllib.request, 'urlopen', side_effect=get):
             cache = company_profiles._restore_published('research_intelligence_cache.json')
         self.assertEqual(len(cache['records']['SHEL.L']['documents']), 1)
@@ -73,7 +73,7 @@ class RecoveryTests(unittest.TestCase):
         def get(request):
             data=old if '/Market-terminal-2/' in request.full_url else new
             return gzip.compress(json.dumps(data).encode())
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'owner/market-terminal-3'}):
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'owner/market-terminal-3', 'MT_SEED_PAGES':'https://rs88pvyhzz-code.github.io/Market-terminal-2/'}):
             recovered=market_price_history.prior_cache(opener=get)
         self.assertEqual(set(recovered['records']), {'A','B','C'})
         self.assertEqual(recovered['records']['A']['points'][0][0], '2020-01-01')

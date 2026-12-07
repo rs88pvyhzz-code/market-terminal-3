@@ -465,7 +465,8 @@ def parse_us_rates(opts):
         for fut in concurrent.futures.as_completed(futures):
             code=futures[fut]
             try:
-                rows,cached,_=fut.result()
+                rows,cached,message=fut.result()
+                if 'stale cache' in message:warnings.append(code+': recovered dated source after retrieval failure; latest '+rows[-1]['date'])
                 datasets[code]=rows;cached_n+=int(cached)
             except Exception as e: warnings.append(code+': '+str(e))
     # Daily rates can include holidays; use exact dates for coherent comparisons.

@@ -26,7 +26,7 @@ DMO_PAGE = 'https://www.dmo.gov.uk/data/pdfdatareport?reportCode=D10B'
 EXPORT = 'https://www.dmo.gov.uk/umbraco/surface/DataExport/GetDataExport'
 import os as _os
 # Published-site cache location follows whichever repository runs the build.
-_REPO=_os.environ.get('GITHUB_REPOSITORY','rs88pvyhzz-code/Market-terminal-2').split('/',1)
+_REPO=_os.environ.get('GITHUB_REPOSITORY','rs88pvyhzz-code/market-terminal-3').split('/',1)
 _PAGES=f'https://{_REPO[0]}.github.io/{_REPO[1]}/'
 PUBLIC_LATEST = _PAGES+'dmo_latest.json'
 PUBLIC_HISTORY = _PAGES+'gilt_history_cache.json'
@@ -45,6 +45,13 @@ def fnum(v):
         n=float(str(v).replace(',','').replace('£','').strip())
         return n if math.isfinite(n) else None
     except (ValueError,TypeError,OverflowError): return None
+
+
+def price_decimals(value):
+    # D10B Sale clean is sometimes a two-decimal text cell, while dirty is
+    # six decimals. Preserve that *source* precision for reconciliation only.
+    raw=str(value).strip()
+    return min(6,len(raw.split('.')[1])) if isinstance(value,str) and re.fullmatch(r'\d+\.\d{2,6}',raw) else 3
 
 
 def coupon_from_name(name):
@@ -143,6 +150,7 @@ def parse_dmo_xlsx(raw):
         out.append({'ticker':isin,'isin':isin,'shortTicker':ALIASES.get(isin,''),'name':name,
            'maturity':maturity.isoformat(),'coupon':round(coupon,6),
            'bidClean':buy,'bidDirty':dirty_buy,'askClean':sell,'askDirty':dirty_sell,
+           'pricePrecision':{'askClean':price_decimals(row[4]),'askDirty':6},
            'price':sell,'yieldSource':None,'asOf':date.isoformat(),'quoted':True,
            'indexLinked':index_linked,'indexRatio':ratio,'indexationLag':lag,
            'source':DMO_PAGE,'quoteType':'DMO retail purchase/sale service; dated historical indicative prices, not executable'} )

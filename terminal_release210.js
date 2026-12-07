@@ -114,9 +114,9 @@ const r210PreviousOverview=r24Overview;
 r24Overview=function(){r210PreviousOverview();r210NewsOverview();};
 function r210NewsOverview(){
  const host=$r('r24-developments')?.querySelector('.r24-content');if(!host)return;
- host.replaceChildren();overviewHeadlines=distinctNews(sortedNews()).filter(x=>eventWeight(x)>=23).slice(0,8);  // Release 3.2: 8 key stories (was 5)
+ host.replaceChildren();overviewHeadlines=distinctNews(sortedNews().filter(x=>x.briefingEligible!==false&&(x.official||x.significanceEvidence?.length||x.developmentStatus==='confirmed_event'))).filter(x=>eventWeight(x)>=23).slice(0,8);  // Release 3.2: 8 key stories (was 5)
  if(!overviewHeadlines.length){
-  host.append(el('p','note',newsEmptyText()));
+  host.append(el('p','note data-warning','No material sourced developments verified in this snapshot. Other reporting remains in the full news feed.'));
   return;
  }
  for(const x of overviewHeadlines){

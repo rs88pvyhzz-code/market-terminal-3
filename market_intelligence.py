@@ -29,9 +29,9 @@ NEWS_QUERIES = {
     'COMPANIES': 'Shell BP AstraZeneca HSBC corporate earnings stocks when:3d',
     # US mega-caps move global indices; a fixed UK company list missed them.
     'US': 'Wall Street stocks Nvidia Apple Microsoft Amazon Alphabet Meta Tesla when:2d',
-    # Leadership changes at large companies (e.g. a CEO stepping down) are market-moving
-    # but rarely use the market vocabulary the other queries search for.
-    'LEADERSHIP': 'CEO "steps down" OR resigns OR ousted OR "chief executive" shares when:2d',
+    # Scope leadership searches to covered major issuers. A departure by itself
+    # establishes neither financial relevance nor market-moving significance.
+    'LEADERSHIP': '(Nvidia OR Apple OR Microsoft OR Amazon OR Alphabet OR Meta OR Tesla OR Shell OR HSBC) (CEO OR "chief executive") (resigns OR "steps down" OR ousted) when:2d',
 }
 
 def _parse_rss_date(s):
@@ -417,14 +417,24 @@ def collect_calendar(core,opts):
             out.extend(rows);n_cached+=int(c)
             if not rows:warnings.append('ONS RSS fallback also returned no confirmed upcoming releases')
         except Exception as e2:warnings.append('ONS RSS fallback: '+str(e2)[:125])
+    from official_calendars import FED,BEA,parse_fed,parse_bea
     feeds=[
+      ('Federal Reserve',FED,parse_fed),
+      ('BEA',BEA,parse_bea),
       ('BLS','https://www.bls.gov/schedule/news_release/bls.ics',parse_bls_ics),
       ('ECB','https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html',parse_ecb_meetings),
     ]
     for name,url,parser in feeds:
         try:
-            raw,c,msg=core.get_bytes(url,'official_calendar_'+name.lower(),opts.offline,opts.cache_hours)
+            key='official_calendar_'+name.lower().replace(' ','_')
+            raw,c,msg=core.get_bytes(url,key,opts.offline,opts.cache_hours)
             rows=parser(raw)
+            try:retrieved=dt.datetime.fromtimestamp((core.CACHE/(key+'.bin')).stat().st_mtime,dt.timezone.utc).isoformat()
+            except (AttributeError,OSError):retrieved=None
+            for row in rows:
+                if retrieved:row['retrievedAt']=retrieved
+                row['recovered']=bool(opts.offline or 'stale cache' in msg)
+
             out.extend(rows);n_cached+=int(c)
             if not rows:warnings.append(name+' calendar: no future dated releases verified')
             if 'stale cache' in msg:warnings.append(name+' calendar: stale cached schedule')

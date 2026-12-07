@@ -3973,7 +3973,20 @@ const GILT_YIELD_REVIEW={
  'GB00BVP99566':'Ex-dividend accrued-interest handling requires independent validation.',
  'GB00BWGDRG14':'Irregular first-coupon accrued interest requires independent validation.'
 };
-function giltYieldReviewReason(b){return GILT_YIELD_REVIEW[b.isin||b.ticker]||null;}
+function giltAccrualTolerance(b){
+  // Two independently rounded official cells: add their maximum rounding errors.
+  // Historical records without precision metadata keep the previous strict check.
+  if(!b.pricePrecision)return .0005;
+  const clean=b.pricePrecision.askClean,dirty=b.pricePrecision.askDirty;
+  if(!Number.isInteger(clean)||clean<2||clean>6||dirty!==6)return .0005;
+  return .5*Math.pow(10,-clean)+.5*Math.pow(10,-dirty)+1e-9;
+}
+function giltAccrualMismatch(b){
+  if(b.indexLinked||!Number.isFinite(b.askDirty)||!Number.isFinite(b.askClean))return false;
+  const flow=giltCashflows(b,b.asOf,true);
+  return !!flow&&Math.abs(flow.accrued-(b.askDirty-b.askClean))>giltAccrualTolerance(b);
+}
+function giltYieldReviewReason(b){return GILT_YIELD_REVIEW[b.isin||b.ticker]||(giltAccrualMismatch(b)?'Official dirty/clean accrual differs beyond the recorded source precision; derived yields require review.':null);}
 function giltAutoEligible(b){return !b.indexLinked&&b.quoted&&b.askClean>0&&b.askDirty>0&&!giltYieldReviewReason(b);}
 function giltRankingValue(b,metric,key){return giltYieldReviewReason(b)?null:key==='net'?metric.net:metric.model?.ytm;}
 
@@ -4183,7 +4196,7 @@ function renderGilts(){
   if(!rows.length){const tr=el('tr');const cell=td(tr,'No gilts match this filter');cell.colSpan=6;table.append(tr);}
   for(const g of rows){const tr=el('tr');tr.dataset.isin=g.isin;tr.style.cursor='pointer';if(g.ticker===giltState.symbol)tr.classList.add('selected');
     const {model,net}=metrics.get(g.ticker);
-    const name=td(tr,'');name.className='gilt-identity';name.append(el('strong','',g.name),el('small','',g.isin+(g.shortTicker?' · '+g.shortTicker:'')+' · '+(g.indexLinked?'Index-linked':'Conventional')));name.title='Official quotation '+g.asOf;if(giltYieldReviewReason(g)||(model&&g.askDirty!=null&&Math.abs(model.accrued-(g.askDirty-g.askClean))>=.0005)){name.append(el('small','dn','Yield model accrual: review'));name.title+=' · model accrued interest differs from DMO dirty minus clean; check ex-dividend/irregular coupon conventions';}td(tr,g.maturity);td(tr,fmt(g.coupon,3)+'%','n');
+    const name=td(tr,'');name.className='gilt-identity';name.append(el('strong','',g.name),el('small','',g.isin+(g.shortTicker?' · '+g.shortTicker:'')+' · '+(g.indexLinked?'Index-linked':'Conventional')));name.title='Official quotation '+g.asOf;if(giltYieldReviewReason(g)||(model&&g.askDirty!=null&&Math.abs(model.accrued-(g.askDirty-g.askClean))>giltAccrualTolerance(g))){name.append(el('small','dn','Yield model accrual: review'));name.title+=' · model accrued interest differs from DMO dirty minus clean; check ex-dividend/irregular coupon conventions';}td(tr,g.maturity);td(tr,fmt(g.coupon,3)+'%','n');
     td(tr,g.bidClean!=null?fmt(g.bidClean,3):'—','n');td(tr,g.askClean!=null?fmt(g.askClean,3):'—','n');
     td(tr,giltYieldReviewReason(g)?'Review':g.indexLinked?'—':model?fmt(model.ytm,3)+'%*':'—','n');
     

@@ -56,11 +56,9 @@ def significance_evidence(item, text):
             evidence.append('Explicit reported profit-warning announcement')
         if not re.search(r'\b(analysts?|brokers?|price target|consensus)\b',text) and re.search(r'\b(cuts?|lowers?|lowered|slashes?|raises?|raised|upgrades?|downgrades?|withdraws?|withdrawn)\b.{0,35}\b(?:(?:profit|earnings|revenue|sales|cash|margin|annual|full-year)\s+){0,3}guidance\b',text):
             evidence.append('Explicit reported issuer guidance revision; no consensus surprise inferred')
-        # Leadership change: a reported departure of a chief executive or chair. Rumour,
-        # speculation and 'could/may' wording are already excluded above.
-        if re.search(r'\b(ceo|chief executive|chairman|chairwoman|chair)\b.{0,60}\b(steps? down|stepping down|resigns?|resigned|resignation|ousted|fired|quits?|departs?|departure|exits?|to leave|leaves)\b',text) or re.search(r'\b(steps? down|resigns?|resigned|ousted|quits?)\b.{0,30}\b(as )?(ceo|chief executive|chairman|chair)\b',text):
-            if not re.search(r'\b(talks|rumou?r|considers?|considering|mulls?|reportedly weighing)\b',text):
-                evidence.append('Reported chief-executive or chair departure (leadership change); no price causation inferred')
+        # A departure alone establishes neither financial relevance nor materiality.
+        # Covered-issuer leadership remains Corporate news; independent move/transaction
+        # evidence above is still required for Market Moving.
         # No claim that every acquisition/buyback is material: require a confirmed
         # transaction and a stated >=1 billion headline value; currency is not converted.
         transaction = re.search(r'\b(agrees?|agreed|announces?|announced|completes?|completed|signs?|signed)\b.{0,70}\b(acquisition|merger|takeover|buyout|buyback|acquire|buy)\b',text)
@@ -92,13 +90,20 @@ def news_order(item):
 
 def classify(item, now, watch_names=()):
     item=dict(item); text=headline_text(item); cats=[]; reasons=[];score=0
+    covered=any(n and re.search(r'\b'+re.escape(n.lower())+r'\b',text) for n in watch_names)
+    leadership=bool(re.search(r'\b(ceo|chief executive|chairman|chairwoman)\b',text))
+    financial=bool(re.search(r'\b(markets?|stocks?|shares?|earnings|bonds?|yields?|inflation|cpi|gdp|payrolls|central bank|federal reserve|bank of england|ecb|commodit\w*|oil|brent|gold|sterling|dollar|euro|tariffs?|financial regulation)\b',text))
+    material_evidence=significance_evidence(item,text)
+    item['briefingEligible']=bool(item.get('official') or covered or material_evidence or financial and not leadership)
+    item['relevanceReason']='Covered issuer' if covered else 'Official source' if item.get('official') else 'Documented financial significance criterion' if material_evidence else 'Financial-market subject' if financial and not leadership else 'No verified investment-universe relevance for the briefing'
+
     for key,pattern,weight in RULES:
         if re.search(pattern,text):cats.append(key);score+=weight;reasons.append(f'{CATEGORIES[key]} (+{weight})')
-    if any(n and re.search(r'\b'+re.escape(n.lower())+r'\b',text) for n in watch_names):cats.append('watchlist');score+=25;reasons.append('Watchlist match (+25)')
+    if item.get('watchlistMatch',covered):cats.append('watchlist');score+=25;reasons.append('Watchlist match (+25)')
     if re.search(r'\b(oil|gold|currency|stocks|markets?|vix|sterling|dollar)\b',text):score+=20;reasons.append('Market/commodity relevance (+20)')
     if item.get('official'):score+=5;reasons.append('Primary source (+5)')
     if re.search(r'\b(oil|gold|currency|stocks|markets?|vix|sterling|dollar|yields?)\b',text) and re.search(r'\b(surge|slump|rally|rout|plunge|jump|rebound|record|tumble|spike|soar)\w*\b',text):score+=20;reasons.append('Movement wording (+20); not significance evidence')
-    evidence=significance_evidence(item,text)
+    evidence=material_evidence
     if evidence:cats.insert(0,'market_moving')
     reasons=['Topic/relevance: '+reason for reason in reasons]+['Significance: '+reason for reason in evidence]
     if not cats:cats=['corporate']
@@ -142,12 +147,16 @@ def deduplicate(items):
 
 def enrich(payload):
     now=timestamp(payload.get('generatedAt')) or dt.datetime.now(dt.timezone.utc)
-    names=[re.sub(r'\b(plc|inc|corporation|corp|limited|ltd|holdings|ag|se)\b.*','',r.get('name',''),flags=re.I).strip() for r in payload.get('personalWatchlist',[]) if isinstance(r,dict)]
+    watch=[r for r in payload.get('personalWatchlist',[]) if isinstance(r,dict)]
+    universe=watch+payload.get('companies',[])+payload.get('fundamentals',[])
+    for market in payload.get('movers',[]):universe+=market.get('constituents',[])
+    watch_names=[re.sub(r'\b(plc|inc|corporation|corp|limited|ltd|holdings|ag|se)\b.*','',w.get('name',''),flags=re.I).strip() for w in watch]
+    names=list({re.sub(r'\b(plc|inc|corporation|corp|limited|ltd|holdings|ag|se)\b.*','',r.get('name',''),flags=re.I).strip() for r in universe if isinstance(r,dict) and len(r.get('name',''))>=4})
     items=list(payload.get('news',[]))
     for group in payload.get('watchlist_news',[]) or []:
         if isinstance(group,dict):
             for item in group.get('articles',[]):items.append(dict(item))
-    payload['news']=deduplicate([classify(x,now,names) for x in items if x.get('title') and str(x.get('url','')).startswith('https://')])
+    payload['news']=deduplicate([classify(dict(x,watchlistMatch=any(n and re.search(r'\b'+re.escape(n.lower())+r'\b',headline_text(x)) for n in watch_names)),now,names) for x in items if x.get('title') and str(x.get('url','')).startswith('https://')])
     alerts=[]; moves=[]
     metrics={x['symbol']:x for x in payload.get('marketHistoryMetrics',[]) if x.get('symbol')}
     missing={q['symbol'] for q in payload.get('quotes',[]) if q.get('symbol') not in metrics}
@@ -232,7 +241,7 @@ def assemble_daily_briefing(payload, alerts, now):
     for alert in first+rest:
         candidates.append({'id':alert['id'],'alertId':alert['id'],'title':alert['title'],'published':alert['date'],'source':alert.get('source'),'url':alert.get('url'),'classification':'observed_market_movement','marketMoving':True,'selectionReasons':[alert['detail'],'Existing alert threshold crossed; no event-to-price cause inferred'],'assetClass':alert.get('assetClass')})
     for story in payload['news']:
-        if story['archived']:continue
+        if story['archived'] or not story.get('briefingEligible',True):continue
         status=story['developmentStatus']
         candidates.append({'id':story['id'],'newsId':story['id'],'title':story['title'],'url':story['url'],'published':story['published'],'retrievedAt':story.get('retrievedAt'),'source':story['source'],'classification':'confirmed_event' if status=='confirmed_event' else 'general_news','marketMoving':bool(status=='confirmed_event' and story.get('significanceEvidence')),'selectionReasons':[{'confirmed_event':'Primary-source release/decision with explicit event evidence','reported_development':'Reported development; primary confirmation not available','general_news':'General news; no verified significant event established','commentary_preview':'Preview/opinion/speculation; below confirmed developments'}[status], 'Primary source' if publisher_tier(story)==0 else 'Identified established publisher (preference only, not significance evidence)' if publisher_tier(story)==1 else 'Other attributed publisher',*story.get('significanceEvidence',[])],'tier':{'confirmed_event':0,'reported_development':1,'general_news':2,'commentary_preview':3}[status]})
     # Fresh dated issuer results already in the research cache are primary evidence.
