@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 45
     env:
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,6 +31,8 @@ jobs:
             .terminal_research
             .terminal_sources
             .terminal_cache/official_calendar*
+            .terminal_cache/fred*
+            .terminal_cache/ust_*
           key: primary-sources-v21-review-${{ github.run_id }}
           restore-keys: primary-sources-v21-
       - run: python -m pip install 'yfinance>=0.2.55,<1' 'xlrd>=2.0.1,<3'

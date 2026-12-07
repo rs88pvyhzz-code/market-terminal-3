@@ -35,6 +35,11 @@ class ReviewReliability(unittest.TestCase):
         html='<table><th>Year 2026</th><tr><td>December 23 8:30 AM</td><td>News</td><td>GDP, Third Estimate</td></tr></table>'
         row=parse_bea(html,NOW.date())[0];self.assertEqual(row['title'],'GDP, Third Estimate');self.assertEqual(row['time'],'08:30 ET')
         self.assertFalse(parse_bea(html.replace('Year 2026','No published year'),NOW.date()))
+    def test_production_verification_has_publishing_source_configuration(self):
+        workflow=Path('.github/workflows/live-source-checks.yml').read_text()
+        self.assertIn('FRED_API_KEY: ${{ secrets.FRED_API_KEY }}',workflow)
+        self.assertIn('.terminal_cache/fred*',workflow);self.assertIn('.terminal_cache/ust_*',workflow)
+        self.assertIn("'economic series': (len(payload.get('macro') or []), 60)",Path('verify_terminal3_coverage.py').read_text())
     def test_source_precision_not_blanket_tolerance(self):
         self.assertEqual(price_decimals('95.71'),2);self.assertEqual(price_decimals('95.710'),3)
         source=Path('terminal_template.html').read_text();model=source[source.index('function giltDay('):source.index('function giltTaxRate(')]
