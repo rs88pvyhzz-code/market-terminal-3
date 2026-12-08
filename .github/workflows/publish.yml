@@ -93,6 +93,15 @@ jobs:
         run: |
           mkdir -p public
           cp terminal.html public/index.html
+          # Tiny file the open page polls to learn that newer data has been published.
+          python - <<'PY'
+          import datetime, json, re
+          html = open('public/index.html', encoding='utf-8').read()
+          m = re.search(r'"generatedAt"\s*:\s*"([^"]+)"', html)
+          json.dump({'generatedAt': m.group(1) if m else None,
+                     'publishedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')},
+                    open('public/version.json', 'w'))
+          PY
           if test -f .terminal_fundamentals/fundamental_summaries.json; then
             cp .terminal_fundamentals/fundamental_summaries.json public/fundamentals_cache.json
           fi

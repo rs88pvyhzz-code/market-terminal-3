@@ -965,6 +965,9 @@ setTimeout(applyLayout,150);
   }
 
   function setText(el,t){if(el.textContent!==t)el.textContent=t}
+  // Pulse tiles: show quote times in UK time (GMT in winter, BST in summer). Only text that says UTC is converted.
+  function ukTimes(t){return window.MT_FRESH&&window.MT_FRESH.ukFromUtcText?window.MT_FRESH.ukFromUtcText(t):t}
+  function ukZone(){try{return window.MT_FRESH?window.MT_FRESH.ukStamp(Date.now()).zone:'UK'}catch(e){return 'UK'}}
 
   function header(){
     const s=document.getElementById('stamp');
@@ -975,12 +978,12 @@ setTimeout(applyLayout,150);
     const board=document.getElementById('market-pulse');
     if(!board)return;
     if(!document.getElementById('rd-utc-note')){
-      const n=document.createElement('div');n.id='rd-utc-note';n.className='rd-utc-note';n.textContent='Quote times in UTC';
+      const n=document.createElement('div');n.id='rd-utc-note';n.className='rd-utc-note';n.textContent='Quote times in UK time ('+ukZone()+')';
       board.parentNode.insertBefore(n,board);
     }
     board.querySelectorAll('.r24-snapshot-item .mini').forEach(m=>{
       if(m.children.length)return;
-      setText(m,shortTime(m.textContent));
+      setText(m,shortTime(ukTimes(m.textContent)));
     });
   }
 
