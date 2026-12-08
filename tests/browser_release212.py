@@ -11,7 +11,7 @@ assert m
 data=json.JSONDecoder().raw_decode(html[m.end():])[0]
 assert 'terminal12-styles' in html
 assert 'release212' in html
-assert len(data['etfTracker']['funds'])==132
+assert len(data['etfTracker']['funds'])==131
 def check_sectors(page):
     """Keep six logical columns, including an honest six-column empty state."""
     assert page.locator('#analytics-sectors thead th').all_text_contents()==[

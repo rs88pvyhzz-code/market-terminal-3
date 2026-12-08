@@ -11,7 +11,7 @@ m=re.search(r'window\.MT_DATA\s*=\s*',html)
 assert m,'Missing market snapshot'
 data=json.JSONDecoder().raw_decode(html[m.end():])[0]
 assert 'terminal_release28.js' not in html or 'r28NewsOverview' in html
-assert len(data['etfTracker']['funds'])==132
+assert len(data['etfTracker']['funds'])==131
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),args=['--no-sandbox'])

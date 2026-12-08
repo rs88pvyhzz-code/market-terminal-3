@@ -47,7 +47,7 @@ with sync_playwright() as p:
     page.route('http://localhost:8765/**',lambda r:r.fulfill(body=html,content_type='text/html'))
     page.goto('http://localhost:8765/',wait_until='domcontentloaded',timeout=120000);page.locator('#tab-etfs').dispatch_event('click');page.wait_for_timeout(100)
     assert page.locator('#workspace-tabs [role=tab]').count()==10
-    assert len(data['etfTracker']['funds'])==132
+    assert len(data['etfTracker']['funds'])==131
     assert page.locator('.etf-table thead th').all_text_contents()==['Fund / ticker','TER','P/S','Fund size','1D','1W','1M','1Y','3Y','5Y','Cmp']
     assert page.locator('#etf-r26-pick,#etf-selected-comparisons').count()==0
     assert page.locator('#etf-same-index .etf-compare-card').count()<=3
@@ -166,4 +166,4 @@ with sync_playwright() as p:
             gallery.set_content('<body style="margin:0;background:#08090c;color:#dce1e7;font:16px Arial"><div style="display:grid;grid-template-columns:1024px 1024px;gap:16px;padding:8px"><div><p>Published Terminal 3 · '+od['generatedAt']+'</p><img src="'+images[0]+'" style="width:100%"></div><div><p>Updated Terminal 3 · '+data['generatedAt']+'</p><img src="'+images[1]+'" style="width:100%"></div></div></body>');gallery.screenshot(path='/tmp/release27-side-by-side-'+(kind or 'page-')+'ipad.png',full_page=True)
         Path('/tmp/release27-visual-verification.json').write_text(json.dumps({'originalSnapshot':od['generatedAt'],'currentSnapshot':data['generatedAt'],'originalHTMLSha256':hashlib.sha256(original.encode()).hexdigest(),'currentDataSha256':hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest(),'styles':comparisons},indent=2))
     browser.close()
-print('PASS Release 2.7: '+('ACTUAL PRODUCTION' if not data.get('demo') else 'DEMO')+'; Terminal 3 ten-column table/responsive widths/fonts, complete 132-fund search, two-per-benchmark, three exact alternatives, selection, currency bases/CAGR, iPad/desktop/mobile. Actual published/updated Terminal 3 visual comparison produced when not demo.')
+print('PASS Release 2.7: '+('ACTUAL PRODUCTION' if not data.get('demo') else 'DEMO')+'; Terminal 3 ten-column table/responsive widths/fonts, complete 131-fund search, two-per-benchmark, three exact alternatives, selection, currency bases/CAGR, iPad/desktop/mobile. Actual published/updated Terminal 3 visual comparison produced when not demo.')

@@ -47,7 +47,9 @@ PERFORMANCE = {
 }
 
 def facts():
-    return list(csv.DictReader(io.StringIO(ISSUER_CSV)))
+    # Retain historical evidence, but do not reinstall the user-retired fund.
+    return [r for r in csv.DictReader(io.StringIO(ISSUER_CSV))
+            if r['symbol'] != 'CFR.L']
 
 def is_isin_valid(s):
     s=(s or '').upper()

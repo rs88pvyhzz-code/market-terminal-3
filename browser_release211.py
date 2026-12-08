@@ -9,7 +9,7 @@ html=Path(sys.argv[1]).read_text(encoding='utf-8')
 m=re.search(r'window\.MT_DATA\s*=\s*',html)
 assert m
 data=json.JSONDecoder().raw_decode(html[m.end():])[0]
-assert len(data['etfTracker']['funds'])==132
+assert len(data['etfTracker']['funds'])==131
 assert "terminal1-original-theme" in html and "terminal11-layout-adapter" in html
 tabs=['OVERVIEW','MY WATCHLIST','MARKETS','ANALYTICS','EQUITIES','COMPANY RESEARCH','ETF TRACKERS','BONDS & RATES','ECONOMICS','DATA QUALITY']
 keys=['overview','fx','equities','companies','bonds','analytics','etfs','economics','watchlist','quality']
