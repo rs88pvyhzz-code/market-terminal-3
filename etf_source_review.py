@@ -73,7 +73,8 @@ def collect(core, opts, symbols):
 def reconciliation(quote, nav, fx_history):
     """Compare the exact flagged dates, translating USD NAV only with dated FX."""
     if not nav:
-        return []
+        return [{**event,'status':'Issuer NAV unavailable; price discontinuity remains unresolved'}
+                for event in quote.get('priceAnomalies',[])]
     by_day = dict(nav['points'])
     fx = {r['date']: r['close'] for r in fx_history
           if r.get('symbol') == 'GBPUSD=X' and r.get('close', 0) > 0}

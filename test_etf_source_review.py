@@ -27,6 +27,12 @@ class SourceReview(unittest.TestCase):
         chart['seriesConfiguration'][0]['identifier']='NAV (JPY)'
         with self.assertRaises(ValueError):review.parse_nav(settings,chart,'LU0274209740')
 
+    def test_missing_nav_retains_the_unresolved_period(self):
+        event={'from':'2025-10-23','to':'2025-10-24','priceChangePct':33}
+        r=review.reconciliation({'priceAnomalies':[event]},None,[])
+        self.assertEqual(r[0]['from'],event['from'])
+        self.assertNotIn('navChangePct',r[0])
+
     def test_fx_and_currency_contamination_evidence(self):
         settings,chart=fixture();nav=review.parse_nav(settings,chart,'LU0274209740')
         nav.update(sourceUrl='https://example.org/issuer',retrievedAt='2025-10-25',recovered=False)

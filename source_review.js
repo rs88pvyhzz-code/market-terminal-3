@@ -69,7 +69,7 @@ const reviewedEtfDetails=etfDetails;
 etfDetails=function(){
  reviewedEtfDetails();const f=ETF_BY_SYMBOL.get(etfState.selected);if(!f)return;
 
- if(f.sourceReconciliation?.length){const n=$('etf-selected-coverage');n.hidden=false;n.textContent='Source history requires review. Measures crossing the disputed dates are withheld; official NAV evidence is shown below.';}
+ if(f.sourceReconciliation?.length){const n=$('etf-selected-coverage');n.hidden=false;n.textContent='Source history requires review. Measures crossing the disputed dates are withheld; '+(f.officialNav?'official NAV evidence is shown below.':'issuer NAV cross-check is currently unavailable.');}
  const reference=f.reference||'',note=reference==='^N225'&&!/nikkei\s*225/i.test(f.benchmark)?'Catalogue reference: Nikkei 225 is a broad Japan price-index proxy; this fund tracks '+(f.officialNav?.benchmark||f.benchmark)+'.':reference?'Catalogue reference '+reference+' is indicative; exact index/return variant is not verified.':'';
  let row=$('etf-reference-identity');if(!row){row=el('p','note');row.id='etf-reference-identity';$('etf-selected-meta').after(row);}row.textContent=note;row.hidden=!note;
 };
@@ -79,5 +79,5 @@ renderWatchlistRisk=function(w,q){
  const fund=ETF_BY_SYMBOL.get(w.symbol);
  if(fund?.benchmark){const n=$('watchlist-risk-period');n.append(document.createTextNode(' · Fund benchmark: '+fund.benchmark+'; reference is a comparison proxy'));
  }
- if(q?.sourceReconciliation?.length){const n=$('watchlist-anomaly');n.hidden=false;n.textContent='Source history requires review · '+q.sourceReconciliation.map(e=>e.from+' to '+e.to+': London '+etfPct(e.priceChangePct)+'; official USD NAV '+etfPct(e.navChangePct)).join(' · ')+'. Affected period measures are withheld.';const a=el('a','',' DWS evidence');a.href=q.sourceReconciliation[0].sourceUrl;a.target='_blank';a.rel='noopener noreferrer';n.append(a);}
+ if(q?.sourceReconciliation?.length){const n=$('watchlist-anomaly');n.hidden=false;n.textContent='Source history requires review · '+q.sourceReconciliation.map(e=>e.from+' to '+e.to+': London '+etfPct(e.priceChangePct)+'; official USD NAV '+etfPct(e.navChangePct)).join(' · ')+'. Affected period measures are withheld.';if(q.sourceReconciliation[0].sourceUrl){const a=el('a','',' DWS evidence');a.href=q.sourceReconciliation[0].sourceUrl;a.target='_blank';a.rel='noopener noreferrer';n.append(a);}}
 };

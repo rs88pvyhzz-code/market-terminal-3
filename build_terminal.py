@@ -817,13 +817,14 @@ def build(opts):
     issuer_nav,nav_warnings=etf_source_review.collect(sys.modules[__name__],opts,[f['symbol'] for f in etf_data['funds']])
     warnings.extend(nav_warnings)
     for q in watch_quotes:
-        if q['symbol'] in issuer_nav:
-            q['sourceReconciliation']=etf_source_review.reconciliation(q,issuer_nav[q['symbol']],hist)
+        if q['symbol'] in etf_source_review.PRODUCTS:
+            q['sourceReconciliation']=etf_source_review.reconciliation(q,issuer_nav.get(q['symbol']),hist)
     for f in etf_data['funds']:
         if f['symbol'] in issuer_nav:
             f['officialNav']=issuer_nav[f['symbol']]
-            q=next((q for q in watch_quotes if q['symbol']==f['symbol']),{})
-            f['sourceReconciliation']=q.get('sourceReconciliation',[])
+        q=next((q for q in watch_quotes if q['symbol']==f['symbol']),{})
+        if q.get('sourceReconciliation'):
+            f['sourceReconciliation']=q['sourceReconciliation']
 
     quality=build_quality(quotes,hist,movers,fundamentals,fcoverage,calendar,gilts,us_bonds,macro,warnings)
     quality['returnValidation']=return_validation
