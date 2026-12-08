@@ -48,6 +48,7 @@ jobs:
             .terminal_filings
             .terminal_research
             .terminal_sources
+            .terminal_cache/issuer_nav*
             .terminal_cache/official_calendar*
             .terminal_cache/fred*
             .terminal_cache/ust_*

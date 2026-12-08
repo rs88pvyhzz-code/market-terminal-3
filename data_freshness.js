@@ -8,7 +8,9 @@
   function day(v){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v||'');return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null;}
   function latest(list,pick){var best=null;(list||[]).forEach(function(x){var t=day(pick(x));if(t!==null&&(best===null||t>best))best=t;});return best;}
   function businessDays(from,to){var n=0;for(var t=from;t<to;t+=864e5){var w=new Date(t+864e5).getUTCDay();if(w!==0&&w!==6)n++;}return n;}
-  var now=day(String(D.generatedAt||'').slice(0,10))||day(new Date().toISOString());
+  var now=day(new Date().toISOString());
+  var built=day(String(D.generatedAt||'').slice(0,10));
+  if(built!==null)now=Math.max(now,built);
   var rows=[
     ['Prices',latest(D.quotes,function(x){return x.asOf;}),1,3],
     ['Gilts',latest(D.gilts,function(x){return x.asOf;}),1,3],
@@ -26,11 +28,18 @@
     }
     host.textContent='';
     rows.forEach(function(r){
-      if(r[1]===null)return;
+      if(r[1]===null){var missing=document.createElement('span');missing.className='fresh-old';missing.textContent=r[0]+' unavailable';host.appendChild(missing);return;}
       var age=businessDays(r[1],now),level=age<=r[2]?'ok':age<=r[3]?'warn':'old';
       var s=document.createElement('span');s.className='fresh-'+level;
       s.textContent=r[0]+' '+new Date(r[1]).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
-      s.title=r[0]+': latest observation '+new Date(r[1]).toISOString().slice(0,10)+' ('+age+' business day'+(age===1?'':'s')+' before the build)';
+      s.title=r[0]+': latest observation '+new Date(r[1]).toISOString().slice(0,10)+' ('+age+' business day'+(age===1?'':'s')+' old at viewing time). Website refresh: '+(D.generatedAt||'unavailable')+'; source observation dates are independent.';
+      if(r[0]==='Prices'){
+        var lagged=(D.quotes||[]).filter(function(q){var t=day(q.asOf);return t===null||businessDays(t,now)>r[2];}).length;
+        var recovered=(D.quotes||[]).filter(function(q){return /stale|failed/i.test(q.cacheDetail||'');}).length;
+        if(lagged)s.textContent+=' · '+lagged+' older/missing';
+        if(recovered)s.textContent+=' · '+recovered+' recovered';
+        if(lagged&&level==='ok')s.className='fresh-warn';
+      }
       host.appendChild(s);
     });
   }

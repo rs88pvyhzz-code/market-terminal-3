@@ -205,3 +205,12 @@
 /* The original existing reference disclosure uses native summary styling. */
 #etf-tracker-panel details{margin:0;border:0;padding:0}
 #etf-tracker-panel details>summary{font:inherit;color:inherit;padding:0;letter-spacing:normal;display:list-item}
+
+/* One exact-benchmark alternative table; preserve readable fund names on iPad. */
+#etf-same-index .etf-peer-table{width:100%;table-layout:fixed}
+#etf-same-index .etf-peer-table th,#etf-same-index .etf-peer-table td{white-space:normal;overflow-wrap:anywhere;padding:7px 8px;vertical-align:top}
+#etf-same-index .etf-peer-table th:first-child{width:20%;text-align:left}
+#etf-same-index .etf-peer-table h4{font-size:12px;margin:0 0 4px}
+#etf-same-index .etf-peer-table .etf-card-meta,#etf-same-index .etf-peer-table .etf-card-source{font-size:11px;font-weight:400}
+#etf-same-index .etf-peer-table .etf-card-actions{display:flex;flex-wrap:wrap;gap:4px}
+@media(max-width:600px){#etf-same-index .etf-peer-table th,#etf-same-index .etf-peer-table td{padding:6px 3px;font-size:10px}#etf-same-index .etf-peer-table h4{font-size:10px}}

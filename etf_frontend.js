@@ -138,14 +138,14 @@ function etfRefreshBenchmarkSelect(f){
  const picker=$('etf-benchmark');if(!picker)return;
  const previous=etfState.benchmark||'AUTO';
  const choices=etfBenchmarkChoices().filter(x=>x.fund.symbol!==f?.symbol);
- const options=[new Option('Suggested relevant benchmark','AUTO'),
+ const options=[new Option('Suggested comparison proxy','AUTO'),
    ...choices.map(x=>new Option(x.label+' (ETF total-return proxy)',x.key)),
    new Option('No benchmark','NONE')];
  picker.replaceChildren(...options);
  etfState.benchmark=[...picker.options].some(o=>o.value===previous)?previous:'AUTO';
  picker.value=etfState.benchmark;
  const suggested=etfDefaultBenchmark(f);
- picker.options[0].textContent='Suggested: '+(suggested?.label||'no sourced matching proxy');
+ picker.options[0].textContent='Comparison proxy: '+(suggested?.label||'no sourced matching proxy');
 }
 function etfReference(f){
  if(etfState.benchmark==='NONE')return {error:'Benchmark comparison disabled'};
@@ -319,11 +319,11 @@ function etfDetails(){
   etfStatistic(stats,'Benchmark',fund.benchmark||'Unverified','Not necessarily chart reference');
   etfStatistic(stats,'Income',fund.distribution||'Unverified','Acc = reinvested; Dist = paid out');
   etfStatistic(stats,'Trading currency',q.currency||'Unavailable',fund.hedged?'Currency hedge: '+fund.hedged:'FX hedge not verified');
-  etfStatistic(stats,'Last quotation',q.price==null?'Unavailable':fmt(q.price,Math.abs(q.price)<2?4:2),(q.asOf||'').slice(0,16)+' · '+(q.source||'No source'));
+  etfStatistic(stats,'Last quotation',q.price==null?'Unavailable':fmt(q.price,Math.abs(q.price)<2?4:2)+' '+(q.currency||'Currency unverified'),(q.asOf||'').slice(0,16)+' · '+(q.source||'No source'));
   etfStatistic(stats,'Fund size','Unavailable','Current issuer AUM not retrieved');
   etfStatistic(stats,'Bid-offer spread','Unavailable','No validated live two-way quotes');
   $('etf-warning').textContent=(fund.note||'')+(fund.note?' · ':'')+(fund.quoteStatus!=='Quoted'?'No confirmed current Yahoo price; fund stays in the catalogue. ':'')
-    +'Charges, replication, fund size, share-class currency and trading line must be checked with the issuer or broker. No yield or tracking difference is manufactured.';
+    +'';
   const risk=etfRisk(fund),host=$('etf-risk-stats');host.replaceChildren();
   etfStatistic(host,'1Y volatility',etfPct(risk.volatility),risk.n>=150?risk.n+' daily observed returns':'Requires at least 150 daily returns');
   etfStatistic(host,'Max drawdown',etfPct(risk.drawdown),'Within selected '+etfState.range+' chart window');

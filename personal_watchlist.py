@@ -107,13 +107,15 @@ def validate_quote_history(symbol, quote, history):
             recent=[x['close'] for x in history if x['date'] >= (last-dt.timedelta(days=365)).isoformat()]
             if recent:
                 quote['high52']=max(recent);quote['low52']=min(recent)
+        quote['priceAnomalies']=[]
         for a,b in zip(history,history[1:]):
             if a['close']>0 and b['date']<= (dt.date.fromisoformat(a['date'])+dt.timedelta(days=7)).isoformat():
                 move=abs(b['close']/a['close']-1)
                 if move>0.30:
                     quote['anomalyWarning']=(f'Large source price jump {move*100:.1f}% '
                          +a['date']+' to '+b['date']+'; check split, dividend and price units.')
-                    break
+                    quote['priceAnomalies'].append({'from':a['date'],'to':b['date'],
+                        'priceFrom':a['close'],'priceTo':b['close'],'priceChangePct':100*(b['close']/a['close']-1)})
     return quote,history
 
 

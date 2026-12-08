@@ -72,12 +72,12 @@ with sync_playwright() as p:
     primary=page.evaluate('''()=>__etf.funds.find(f=>__etf.conventional(f)&&__etf.peers(f).length===3)?.symbol''')
     assert primary
     choose(page,primary);assert page.locator('#etf-same-index [data-etf-alternative]').count()==3
-    assert page.locator('#etf-same-index .etf-compare-card').count()==3
+    assert page.locator('#etf-same-index .etf-peer-table').count()==1
     assert page.locator('#etf-same-index .etf-card-source').count()==3
-    assert page.locator('#etf-same-index .etf-card-facts').count()==3
+    assert page.locator('#etf-same-index .etf-peer-metric').count()==9
     assert page.locator('#etf-same-index .etf-card-actions button').count()==3
     assert page.locator('#etf-same-index .etf-card-actions input[type=checkbox]').count()==3
-    assert page.locator('#etf-same-index .etf-card-facts').evaluate_all('cards=>cards.every(c=>c.children.length===9)')
+    assert page.locator('#etf-same-index .etf-peer-metric').evaluate_all('rows=>rows.every(r=>r.children.length===4)')
     # Fund comparison retired (v3.9): no compare ticks are visible; alternatives stay on the ETF tab.
     assert page.locator('#etf-same-index input').evaluate_all('xs=>xs.every(x=>!x.getClientRects().length)')
     assert page.evaluate('__etf.state.selected')==primary and page.evaluate('__etf.state.compared.size')==0
@@ -113,7 +113,7 @@ with sync_playwright() as p:
         assert page.evaluate('document.body.scrollWidth<=innerWidth'),width
         if width>=1024:assert page.locator('.etf-table-scroll').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1'),width
         assert page.locator('#etf-rows').evaluate('(e)=>e.children.length<145')
-        assert page.locator('#etf-same-index table').count()==0
+        assert page.locator('#etf-same-index table').count()<=1
         assert page.locator('#etf-same-index .etf-compare-card').count()<=3
     assert not errors,errors
     # The approved reading design uses one sans-serif family for language and

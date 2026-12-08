@@ -1,0 +1,25 @@
+# ETF source and presentation review — 8 December 2026
+
+This extends PR #14's requested CFR retirement and LGQM identity amendment. No merge or publication is automatic.
+
+## Findings and changes
+
+1. **XMJP:** the actual published daily archive records 7,397p on 23 October 2025 and 9,869.01953p on 24 October (+33.4192%). The public DWS page's share-class identity endpoint confirms LU0274209740; its NAV chart records USD 98.2756 and 98.6902 (+0.4219%). The apparent pence price / 100 equals USD NAV to within 0.0001. This is evidence of possible currency/series contamination, not evidence of the true London closing price. Matching observed GBP/USD 1.33518 and 1.33275 imply a calculated GBP NAV change of +0.6050%; no FX interpolation is used. Raw prices and existing formulas remain unchanged. Period risk/return outputs crossing the disputed date are withheld; current one-year and latest technical windows which exclude it remain eligible under the existing history rules. An official USD NAV cross-check is displayed separately from London prices.
+2. **Identifiers:** CFR is removed from the catalogue, supplementary visible audit and installer additions. LGQM's full name and supplied screenshot evidence are recorded; its missing provider quote is still explicit. TNOG remains pending the user's replacement. No alternative exchange or ticker is guessed.
+3. **Benchmarks:** the exact-benchmark/hedge comparison key is retained. Nikkei 225 is explicitly identified as a broad Japan price-index proxy, not MSCI Japan. Other catalogue references are labelled indicative unless their exact index/return variant has been verified. The chart selector says comparison proxy, not the fund benchmark. Existing hedged/unhedged distinctions remain.
+4. **Currency:** GBp/GBX, GBP and dated USD/GBP conversion are regression-tested. Unsupported currencies or missing dated FX fail closed. Selected ETF quotations now include their original units beside the value. Trading currency does not establish fund currency or hedging. Official NAV is labelled USD and never substituted as a London price.
+5. **Freshness:** the source strip assesses age at viewing time, so an old successful build cannot stay green indefinitely. It exposes missing sources and counts older/missing individual prices and stale-cache recoveries, rather than showing only the newest quote. Official DMO's existing holiday-aware freshness controls are unchanged.
+6. **Warnings:** exact duplicate collection warnings are removed from the summary. Grouped issues stay visible; full underlying technical messages are accessible once under each issue. The issuer evidence, source dates and material source-review warnings are protected from the older general note-hiding/folding rules.
+7. **ETF detail:** one selected summary remains. Repeated quotation/return sentences and the generic repeated caution paragraph are removed. The previous nine-fact alternative cards are transposed into one table with up to three fund columns; every fact, source and original selection action is reused. The previously hidden unique issuer tracking evidence is restored. The separate same-market alternatives table (which mixed hedged and nonmatching indices) is removed; its funds remain searchable, with unique details intact. A later presentation override had overwritten detail returns with raw catalogue figures: it now uses the existing selected-basis calculation and respects source-review eligibility instead. No return formula is changed.
+
+## Collection and recovery
+
+Only an explicitly mapped exact ISIN is eligible for issuer NAV collection. The collector uses the public requests made by the normal DWS product page, validates identity, USD series type, dates, ordering and finite positive observations, and preserves the last verified record in `.terminal_sources`. Raw downloads and verified records use the existing Actions cache. Recovered records retain their original source/retrieval dates and are labelled recovered; failed requests remain in diagnostics. No access restriction is bypassed.
+
+## Limitations
+
+The true 24 October 2025 London closing price has not been established. The correction therefore does not manufacture a replacement print, infer a split or silently convert USD NAV to an exchange price. Historical figures spanning this unresolved source point remain explicitly ineligible. Other large market moves are not automatically declared errors or corrected. TNOG replacement and LGQM's provider listing still require evidence.
+
+## Verification
+
+Synthetic tests cover identity/currency rejection, missing FX, unit-contamination evidence, verified-cache recovery and date-window eligibility. Actual-source verification downloads fresh DWS identity/NAV records and reconciles them with the published daily archive and observed FX. Browser checks distinguish synthetic layout tests from actual source evidence, at desktop, iPad landscape and mobile widths. Existing calculation, research, gilt, ETF and navigation checks remain enabled.
