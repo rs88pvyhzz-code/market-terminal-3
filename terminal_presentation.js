@@ -729,11 +729,11 @@ setTimeout(applyLayout,150);
       for(const stat of $$('.etf-stat',host)){
         const k=$q('.k',stat),v=$q('.v',stat),d=$q('.d',stat);if(!k||!v)continue;
         const m=k.textContent.trim().match(/^([135])Y (?:annualised|period return|total return(?: \(annualised\))?)$/i);
-        if(m&&f){const val=pct(etfPerformance(f,m[1]+'Y',etfState.basis));if(v.textContent!==val)v.textContent=val;if(d)d.remove();k.textContent=m[1]+'Y total return'+(m[1]==='1'?'':' (annualised)');}
+        if(m&&f){const val=pct(etfPerformance(f,m[1]+'Y',etfState.basis));if(v.textContent!==val)v.textContent=val;if(d)d.remove();const title=m[1]+'Y total return'+(m[1]==='1'?'':' (annualised)');if(k.textContent!==title)k.textContent=title;}
         const label=k.textContent.trim();
         const period=label.match(/^([135])Y/),end=(f?.quote?.asOf||'').slice(0,10);
         const review=period&&end&&typeof sourceReviewOverlaps==='function'&&sourceReviewOverlaps(f,startOf(end,period[1]+'Y'),end);
-        if(review){v.textContent='—';stat.dataset.sourceReview='true';continue;}
+        if(review){if(v.textContent!=='—')v.textContent='—';if(stat.dataset.sourceReview!=='true')stat.dataset.sourceReview='true';continue;}
         if(/^fund assets \(aum\)$/i.test(label)){stat.remove();continue;}
         if(/^replication$/i.test(label)){const kind=(f&&typeof etfV5Kind==='function')?etfV5Kind(f)[0]:'';const ps=/^[PS]$/.test(kind)?kind:PS(v.textContent);if(v.textContent!==ps)v.textContent=ps;if(d)d.remove();continue;}
         if(EMPTY.test(v.textContent.trim())){stat.remove();continue;}
