@@ -32,6 +32,14 @@ etfPerformance=function(f,range='1Y',basis=etfState.basis){
  const rows=etfRows(f,range,basis);
  return sourceReviewOverlaps(f,rows[0]?.date,rows.at(-1)?.date)?null:reviewedEtfPerformance(f,range,basis);
 };
+const reviewedEtfDrawChart=etfDrawChart;
+etfDrawChart=function(){
+ reviewedEtfDrawChart();const f=ETF_BY_SYMBOL.get(etfState.selected),rows=f?etfRows(f,etfState.range,etfState.basis):[],note=$('etf-chart-note');
+ if(!note)return;
+ const review=sourceReviewOverlaps(f,rows[0]?.date,rows.at(-1)?.date);
+ note.classList.toggle('data-warning',review);
+ if(review)note.append(document.createTextNode(' Source review: this period crosses a disputed provider observation. The curve remains an unverified provider series; it is not validated fund performance.'));
+};
 function sourceReviewEvidence(host,f){
  if(!host||!f?.officialNav)return;
  const nav=f.officialNav,box=el('section');box.id='etf-official-nav';

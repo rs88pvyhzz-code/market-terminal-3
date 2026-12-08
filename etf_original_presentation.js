@@ -107,6 +107,7 @@ etfDetails=function(){
  if(!coverage){coverage=el('p','note data-warning');coverage.id='etf-selected-coverage';$('etf-selected-meta').after(coverage);}
  coverage.textContent=[!f.quote?.price?(f.listingStatus||'No validated quote/history for this catalogue ticker; verify issuer listing.'):'',f.historyWarning||f.quote?.anomalyWarning||''].filter(Boolean).join(' · ');
  coverage.hidden=!coverage.textContent;
+ const q=f.quote;if(q?.price!=null)$('etf-selected-meta').append(document.createTextNode(' · Quote '+fmt(q.price/(['GBp','GBX'].includes(q.currency)?100:1),2)+' '+(['GBp','GBX'].includes(q.currency)?'GBP':q.currency||'Currency unavailable')+' · '+(q.asOf||'Quote date unavailable')+' · '+(q.source||'Source unavailable')));
 
  const one=f.returnPeriods?.['1Y'];
  if(one)$('etf-selected-meta').append(document.createTextNode(' · Return observations '+one.start+' to '+one.end));

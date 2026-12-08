@@ -319,7 +319,6 @@ function etfDetails(){
   etfStatistic(stats,'Benchmark',fund.benchmark||'Unverified','Not necessarily chart reference');
   etfStatistic(stats,'Income',fund.distribution||'Unverified','Acc = reinvested; Dist = paid out');
   etfStatistic(stats,'Trading currency',q.currency||'Unavailable',fund.hedged?'Currency hedge: '+fund.hedged:'FX hedge not verified');
-  etfStatistic(stats,'Last quotation',q.price==null?'Unavailable':fmt(q.price,Math.abs(q.price)<2?4:2)+' '+(q.currency||'Currency unverified'),(q.asOf||'').slice(0,16)+' · '+(q.source||'No source'));
   etfStatistic(stats,'Fund size','Unavailable','Current issuer AUM not retrieved');
   etfStatistic(stats,'Bid-offer spread','Unavailable','No validated live two-way quotes');
   $('etf-warning').textContent=(fund.note||'')+(fund.note?' · ':'')+(fund.quoteStatus!=='Quoted'?'No confirmed current Yahoo price; fund stays in the catalogue. ':'')
