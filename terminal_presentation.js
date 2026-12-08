@@ -733,7 +733,7 @@ setTimeout(applyLayout,150);
         const label=k.textContent.trim();
         const period=label.match(/^([135])Y/),end=(f?.quote?.asOf||'').slice(0,10);
         const review=period&&end&&typeof sourceReviewOverlaps==='function'&&sourceReviewOverlaps(f,startOf(end,period[1]+'Y'),end);
-        if(review){if(v.textContent!=='—')v.textContent='—';if(stat.dataset.sourceReview!=='true')stat.dataset.sourceReview='true';continue;}
+        if(review){if(!m&&!stat.dataset.sourceReview&&EMPTY.test(v.textContent.trim())){stat.remove();continue;}if(v.textContent!=='—')v.textContent='—';if(stat.dataset.sourceReview!=='true')stat.dataset.sourceReview='true';continue;}
         if(/^fund assets \(aum\)$/i.test(label)){stat.remove();continue;}
         if(/^replication$/i.test(label)){const kind=(f&&typeof etfV5Kind==='function')?etfV5Kind(f)[0]:'';const ps=/^[PS]$/.test(kind)?kind:PS(v.textContent);if(v.textContent!==ps)v.textContent=ps;if(d)d.remove();continue;}
         if(EMPTY.test(v.textContent.trim())){stat.remove();continue;}
