@@ -157,7 +157,7 @@ def get_regional_data(core,opts):
         dataset='FM' if is_policy else 'YC'
         url='https://data-api.ecb.europa.eu/service/data/'+dataset+'/'+series+'?'+urllib.parse.urlencode(q)
         try:
-            raw,cached,msg=core.get_bytes(url,'ecb_'+field+'_y'+str(opts.years),opts.offline,opts.cache_hours)
+            raw,cached,msg=core.get_bytes(url,'ecb_'+field+'_y'+str(opts.years),opts.offline,opts.cache_hours,patient=True)
             pts=parse_ecb_csv(raw)
             for p in pts:euro_days.setdefault(p['date'],{'date':p['date']})[field]=round(p['value'],5)
             n_cached+=int(cached)

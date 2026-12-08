@@ -127,7 +127,12 @@ def safe_float(v):
 
 def rounded(v, d=5): return None if v is None else round(v, d)
 
-def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True):
+def _retryable(exc):
+    """Worth another try: no HTTP status (timeout, reset), 408/425/429, or a 5xx. A 404 or 403 will not improve."""
+    code=getattr(exc,'code',None)
+    return code is None or code in (408,425,429) or code>=500
+
+def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True, patient=False):
     CACHE.mkdir(exist_ok=True)
     file=CACHE / (key + '.bin')
     if file.exists() and (offline or time.time()-file.stat().st_mtime < max_age_hours*3600):
@@ -136,7 +141,9 @@ def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True):
         if file.exists(): return file.read_bytes(), True, 'cached (offline)'
         raise RuntimeError('Not present in offline cache')
     last_error=None
-    for n in range(3):
+    # patient: a source that returns brief 5xx errors (the ECB does) gets 5 tries, 2/4/8/12 s apart, and only for errors that can clear.
+    waits=[2,4,8,12] if patient else [0.6,1.2]
+    for n in range(len(waits)+1):
         try:
             req=urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=25) as r: b=r.read()
@@ -145,7 +152,8 @@ def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True):
             return b, False, 'downloaded'
         except Exception as exc:
             last_error=exc
-            if n<2: time.sleep(0.6*(2**n))
+            if patient and not _retryable(exc): break
+            if n<len(waits): time.sleep(waits[n])
     if stale_ok and file.exists(): return file.read_bytes(), True, 'stale cache after fetch failed: '+str(last_error)
     raise RuntimeError(str(last_error))
 

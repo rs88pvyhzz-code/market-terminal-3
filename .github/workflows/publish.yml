@@ -52,6 +52,7 @@ jobs:
             .terminal_cache/official_calendar*
             .terminal_cache/fred*
             .terminal_cache/ust_*
+            .terminal_cache/ecb_*
           key: primary-sources-v21-${{ github.run_id }}
           restore-keys: primary-sources-v21-
 
