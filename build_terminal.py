@@ -813,6 +813,19 @@ def build(opts):
     etf_data,issuer_warnings,issuer_cached=etf_issuer_db.enrich(etf_data,offline=opts.offline)
     warnings.extend(issuer_warnings);cached_count+=issuer_cached
     etf_data=etf_consolidation.enrich(etf_data)
+    import etf_source_review
+    issuer_nav,nav_warnings=etf_source_review.collect(sys.modules[__name__],opts,[f['symbol'] for f in etf_data['funds']])
+    warnings.extend(nav_warnings)
+    for q in watch_quotes:
+        if q['symbol'] in etf_source_review.PRODUCTS:
+            q['sourceReconciliation']=etf_source_review.reconciliation(q,issuer_nav.get(q['symbol']),hist)
+    for f in etf_data['funds']:
+        if f['symbol'] in issuer_nav:
+            f['officialNav']=issuer_nav[f['symbol']]
+        q=next((q for q in watch_quotes if q['symbol']==f['symbol']),{})
+        if q.get('sourceReconciliation'):
+            f['sourceReconciliation']=q['sourceReconciliation']
+
     quality=build_quality(quotes,hist,movers,fundamentals,fcoverage,calendar,gilts,us_bonds,macro,warnings)
     quality['returnValidation']=return_validation
     quality['returnMethod']={
@@ -852,7 +865,7 @@ def build(opts):
 FRONTEND_EARLY_JS = ['equity_research.js', 'equity_research_r2.js', 'terminal_navigation.js', 'market_briefing.js']
 FRONTEND_LATE_JS = ['terminal_redesign.js', 'terminal_etf_presentation.js', 'etf_original_presentation.js',
                     'terminal_release28.js', 'terminal_release29.js', 'terminal_release210.js',
-                    'terminal11_restoration.js', 'terminal12_design.js', 'news_dates.js', 'watchlist_changes.js', 'company_coverage.js', 'news_visits.js']
+                    'terminal11_restoration.js', 'terminal12_design.js', 'news_dates.js', 'watchlist_changes.js', 'company_coverage.js', 'news_visits.js', 'source_review.js']
 FRONTEND_CSS = [('release24-styles', 'terminal_redesign.css'),
                 ('etf-original-styles', 'etf_original_presentation.css'),
                 ('release28-styles', 'terminal_release28.css'),

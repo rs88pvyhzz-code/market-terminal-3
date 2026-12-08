@@ -420,58 +420,7 @@ function tidyEtf(){
   });
 }
 
-// ETF alternatives: the selected fund beside up to three funds tracking the same
-// market (then closely related markets), largest first, on cost, size and returns.
-const ETF_RELATED={'Global':['Developed world'],'Developed world':['Global'],'Europe':['Eurozone'],'Eurozone':['Europe'],
-  'UK FTSE 100':['UK FTSE All Share','UK FTSE 250'],'UK FTSE 250':['UK FTSE 100','UK FTSE All Share'],'UK FTSE All Share':['UK FTSE 100','UK FTSE 250'],
-  'Emerging markets':['EM ex China'],'EM ex China':['Emerging markets'],'United States':['US equal weight','US small cap','US technology'],
-  'US technology':['United States'],'UK gilts':['UK short gilts'],'UK short gilts':['UK gilts'],
-  'US Treasury 7-10y':['US Treasury 3-7y','US Treasury long dated'],'US Treasury 1-3y':['US Treasury 0-1y','US Treasury 3-7y'],
-  'Global aggregate bond':['Global aggregate GBP hedged'],'Global aggregate GBP hedged':['Global aggregate bond'],
-  'USD investment grade':['EUR investment grade','UK investment grade'],'China':['Asia Pacific ex Japan'],'Latin America':['Brazil','Mexico']};
-function etfAlternatives(fund){
-  const same=ETF_FUNDS.filter(f=>f.symbol!==fund.symbol&&f.market===fund.market&&f.category===fund.category);
-  const related=(ETF_RELATED[fund.market]||[]).flatMap(m=>ETF_FUNDS.filter(f=>f.market===m&&f.category===fund.category));
-  const bySize=a=>a.sort((x,y)=>(y.fundSize||0)-(x.fundSize||0));
-  return [...bySize(same),...bySize(related)].slice(0,3);
-}
-function etfMoney(f){
-  if(!Number.isFinite(f.fundSize)||!f.fundSize)return '—';
-  const v=f.fundSize,c=f.fundSizeCurrency||'';return ((({USD:'$',GBP:'£',GBp:'£',GBX:'£',EUR:'€',JPY:'¥'})[c])??(c+' '))+(v>=1e9?fmt(v/1e9,2)+'bn':fmt(v/1e6,1)+'m');
-}
-function etfPct(v){return Number.isFinite(v)?(v>0?'+':'')+fmt(v,2)+'%':'—';}
-function renderEtfAlternatives(){
-  const detail=document.querySelector('#etf-tracker-panel .etf-detail');if(!detail||typeof ETF_BY_SYMBOL==='undefined')return;
-  const fund=ETF_BY_SYMBOL.get(etfState.selected);if(!fund)return;
-  let box=$L('layout-etf-alternatives');
-  if(!box){box=document.createElement('section');box.id='layout-etf-alternatives';box.className='layout-subpanel';}
-  if(box.dataset.fund===fund.symbol+'|'+[...etfState.compared].join(',')&&box.isConnected)return;
-  box.dataset.fund=fund.symbol+'|'+[...etfState.compared].join(',');box.replaceChildren();
-  const h=document.createElement('h3');h.textContent='ALTERNATIVES — '+String(fund.market||'').toUpperCase();box.append(h);
-  const alts=etfAlternatives(fund);
-  if(!alts.length){const p=document.createElement('p');p.className='note';p.textContent='No other catalogued fund tracks this market.';box.append(p);}
-  else{
-    const wrap=document.createElement('div');wrap.className='mt-table-scroll';
-    const t=document.createElement('table');t.className='watch layout-alt-table';
-    t.innerHTML='<thead><tr><th>Fund / ticker</th><th>Index</th><th>TER</th><th>Fund size</th><th>1Y</th><th>3Y</th><th>5Y</th><th>P/S</th><th>Income</th><th>Chart</th></tr></thead>';
-    const tb=document.createElement('tbody');
-    for(const f of [fund,...alts]){
-      const tr=document.createElement('tr');if(f===fund)tr.className='selected';
-      const cells=[null,f.benchmark||'—',Number.isFinite(f.terPct)?fmt(f.terPct,2)+'%':'—',etfMoney(f),etfPct(f.return1Y),etfPct(f.return3Y),etfPct(f.return5Y),
-        (r=>/synthetic|swap/i.test(r)?'S':/physical|full|sampl|optimi/i.test(r)?'P':'?')(String(f.replication||'')),f.distribution||'—'];
-      const name=document.createElement('td');const b=document.createElement('button');b.type='button';b.className='layout-alt-pick';
-      b.textContent=f.name+' · '+f.symbol;b.disabled=f===fund;b.onclick=()=>{etfState.selected=f.symbol;try{renderEtfTracker();}catch(e){}renderEtfAlternatives();};
-      name.append(b);tr.append(name);
-      cells.slice(1).forEach((c,i)=>{const td=document.createElement('td');td.textContent=c;if(i>=3&&i<=5&&/^[+-]/.test(c))td.className=c.startsWith('-')?'down':'up';tr.append(td);});
-      const choice=document.createElement('td');if(f!==fund){const check=document.createElement('input');check.type='checkbox';check.checked=etfState.compared.has(f.symbol);check.setAttribute('aria-label','Compare '+f.name);check.onchange=()=>etfV5ChangeCompare(f.symbol,check.checked);choice.append(check);}else choice.textContent='Selected';tr.append(choice);
-      tb.append(tr);
-    }
-    t.append(tb);wrap.append(t);box.append(wrap);
-    const p=document.createElement('p');p.className='note';
-  }
-  const anchor=detail.querySelector('.etf-stat-grid');
-  if(anchor)anchor.after(box);else detail.prepend(box);
-}
+// Exact-benchmark alternatives are rendered once by etf_original_presentation.js.
 
 // Data Quality: collection warnings grouped by source in plain language.
 function plainWarning(w){
@@ -485,17 +434,18 @@ function plainWarning(w){
 }
 function renderWarnings(){
   const old=$L('t11-exception-details');if(!old)return;
-  const list=Array.isArray(D.warnings)?D.warnings:[];
+  const rawList=Array.isArray(D.warnings)?D.warnings:[];
+  const list=[...new Set(rawList.map(String))];
   let box=$L('layout-warnings');
   if(!box){box=document.createElement('section');box.id='layout-warnings';box.className='panel';old.before(box);}
   if(box.dataset.count===String(list.length))return;box.dataset.count=String(list.length);box.replaceChildren();
   const h=document.createElement('h2');h.textContent='COLLECTION ISSUES THIS BUILD ('+list.length+')';box.append(h);
   const groups=new Map();
   for(const w of list){const s=String(w);const m=s.match(/^([A-Za-z][A-Za-z/& ]{1,20}?)\s+([^:]{1,40}):/);const src=m?m[1]:'Other';const item=m?m[2]:'';
-    const key=src+'|'+plainWarning(s);if(!groups.has(key))groups.set(key,{src,issue:plainWarning(s),items:[]});if(item)groups.get(key).items.push(item);}
+    const key=src+'|'+plainWarning(s);if(!groups.has(key))groups.set(key,{src,issue:plainWarning(s),items:[],raw:[]});groups.get(key).raw.push(s);if(item&&!groups.get(key).items.includes(item))groups.get(key).items.push(item);}
   const t=document.createElement('table');t.className='watch';t.innerHTML='<thead><tr><th>Source</th><th>What happened</th><th>Affected</th></tr></thead>';
   const tb=document.createElement('tbody');
-  for(const g of groups.values()){const tr=document.createElement('tr');for(const c of [g.src,g.issue,g.items.length?g.items.join(', '):'—']){const td=document.createElement('td');td.textContent=c;tr.append(td);}tb.append(tr);}
+  for(const g of groups.values()){const tr=document.createElement('tr');for(const [i,c] of [g.src,g.issue,g.items.length?g.items.join(', '):'—'].entries()){const td=document.createElement('td');td.textContent=c;if(i===1){const d=document.createElement('details');d.className='data-warning';const summary=document.createElement('summary');summary.textContent='Technical diagnostics ('+g.raw.length+')';d.append(summary);for(const raw of g.raw){const p=document.createElement('p');p.textContent=raw;d.append(p);}td.append(d);}tr.append(td);}tb.append(tr);}
   t.append(tb);const wrap=document.createElement('div');wrap.className='mt-table-scroll';wrap.append(t);box.append(wrap);
   old.hidden=true;
 }
@@ -566,7 +516,7 @@ window.addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(!id
 // every tab except Data Quality. Kept: figures, tables, tiles with data, headlines
 // and their dates, chart summaries, empty-state messages and controls.
 const KEEP_NOTE=[/^(1D|1W|1M|3M|6M|YTD|1Y|3Y|5Y|10Y|MAX)\s*·/,/\bprice (?:move|change)[: ]/i,/^\d{4}-\d{2}-\d{2} to \d{4}/,/^No /,/^Showing \d+ of \d+/];
-const DROP_SECTIONS=['etf-issuer-snapshot'];
+const DROP_SECTIONS=[]; // Issuer tracking and source evidence are substantive content.
 const TILE_GRIDS='.etf-stat-grid,.research-stats,.watchlist-kpis,.etf-stat-grid,.analytic-cards,.research-dashboard,.company-kpis,.credit-kpis,.r28-gilt-yields,.r28-gilt-facts,.t11-ratios,.macro,.pulse-board,.layout-metrics,.r29-coverage-grid';
 function cleanReading(){
   const stage=$L('workspace-stage');if(!stage)return;
@@ -577,6 +527,7 @@ function cleanReading(){
   for(const id of DROP_SECTIONS){const n=$L(id);if(n)n.classList.add('layout-hidden');}
   stage.querySelectorAll('.r24-calendar-key,.r28-gilt-advanced,.r28-more').forEach(n=>{if(!n.closest('#view-quality'))n.classList.add('layout-hidden');});
   stage.querySelectorAll('p,.note,.mini,small').forEach(n=>{
+    if(n.closest('#etf-issuer-snapshot')||n.matches('#etf-selected-meta,#etf-reference-identity,.source-provenance')){n.classList.remove('layout-hidden','rd-gone');return;}
     if(n.matches('.data-warning,.calendar-coverage,#gilt-yield-review,.r210-official-yield-lag')){n.classList.remove('layout-hidden','rd-gone');return;}
     if(n.dataset.cleanChecked===n.textContent)return;n.dataset.cleanChecked=n.textContent;
     if(n.closest('.metric-commentary,#company-coverage-gaps,#news-visit-controls,#view-quality,table,label,button,select,summary,h1,h2,h3,h4,.news-item,.r24-item,.r23-observation,.layout-group-head,#layout-bond-tabs,.mt-reading-note,.r213-company-evidence,.company-story,.research-warning,.mt-inline-notice'))return;
@@ -660,7 +611,7 @@ function applyLayout(){
     for(const [id,ids] of Object.entries(RESEARCH)){const view=$L(id);if(view)place(view,ids);}
     const executive=$L('research-executive'),research=$L('research-view-0');if(executive&&research&&research.lastElementChild!==executive)research.append(executive);
     mergeSnapshot(park);
-    for(const step of [orderPulse,orderDetailContent,renderWatchFreshness,renderYieldSnapshot,tidyEtf,renderEtfAlternatives,renderWarnings,renderSovereignTable,renderBondTabs])
+    for(const step of [orderPulse,orderDetailContent,renderWatchFreshness,renderYieldSnapshot,tidyEtf,renderWarnings,renderSovereignTable,renderBondTabs])
       {try{step();}catch(e){console.warn('Layout step skipped:',step.name,e&&e.message);}}
     const ws=$L('watchlist-summary');if(ws&&ws.parentElement!==park)park.append(ws);
     readableMetrics();
@@ -687,7 +638,7 @@ const baseArrange=researchArrangeOverview;
 researchArrangeOverview=function(){baseArrange();applyLayout();};
 
 // Re-draw the alternatives table whenever the ETF tracker re-renders a selection.
-try{const baseEtf=renderEtfTracker;renderEtfTracker=function(){const r=baseEtf.apply(this,arguments);try{renderEtfAlternatives();tidyEtf();}catch(e){}return r;};}catch(e){}
+try{const baseEtf=renderEtfTracker;renderEtfTracker=function(){const r=baseEtf.apply(this,arguments);try{tidyEtf();}catch(e){}return r;};}catch(e){}
 
 const basePaint=paintWorkspace;
 paintWorkspace=function(key){
@@ -777,9 +728,12 @@ setTimeout(applyLayout,150);
     for(const host of $$('#etf-risk-stats,#etf-detail-stats')){
       for(const stat of $$('.etf-stat',host)){
         const k=$q('.k',stat),v=$q('.v',stat),d=$q('.d',stat);if(!k||!v)continue;
-        const m=k.textContent.trim().match(/^([135])Y annualised$/i);
-        if(m&&f){const val=pct(f['return'+m[1]+'Y']);if(v.textContent!==val)v.textContent=val;if(d)d.remove();k.textContent=m[1]+'Y total return'+(m[1]==='1'?'':' (annualised)');}
+        const m=k.textContent.trim().match(/^([135])Y (?:annualised|period return|total return(?: \(annualised\))?)$/i);
+        if(m&&f){const val=pct(etfPerformance(f,m[1]+'Y',etfState.basis));if(v.textContent!==val)v.textContent=val;if(d)d.remove();const title=m[1]+'Y total return'+(m[1]==='1'?'':' (annualised)');if(k.textContent!==title)k.textContent=title;}
         const label=k.textContent.trim();
+        const period=label.match(/^([135])Y/),end=(f?.quote?.asOf||'').slice(0,10);
+        const review=period&&end&&typeof sourceReviewOverlaps==='function'&&sourceReviewOverlaps(f,startOf(end,period[1]+'Y'),end);
+        if(review){if(!m&&!stat.dataset.sourceReview&&EMPTY.test(v.textContent.trim())){stat.remove();continue;}if(v.textContent!=='—')v.textContent='—';if(stat.dataset.sourceReview!=='true')stat.dataset.sourceReview='true';continue;}
         if(/^fund assets \(aum\)$/i.test(label)){stat.remove();continue;}
         if(/^replication$/i.test(label)){const kind=(f&&typeof etfV5Kind==='function')?etfV5Kind(f)[0]:'';const ps=/^[PS]$/.test(kind)?kind:PS(v.textContent);if(v.textContent!==ps)v.textContent=ps;if(d)d.remove();continue;}
         if(EMPTY.test(v.textContent.trim())){stat.remove();continue;}
@@ -791,7 +745,7 @@ setTimeout(applyLayout,150);
       let basis=$q('#polish-etf-basis');
       if(!basis){basis=document.createElement('div');basis.id='polish-etf-basis';basis.className='polish-basis';risk.before(basis);}
       const end=f.returnPeriods?.['1Y']?.end||(f.quote?.asOf||'').slice(0,10);
-      const text='Returns: '+(f.returnBasis||'basis not recorded')+(end?' · to '+end:'')+(f.quote?.currency?' · '+f.quote.currency:'');
+      const text='Detail returns: '+(etfState.basis.startsWith('adjusted')?'Adjusted-close proxy':'Price only')+' · '+(etfState.basis.endsWith('gbp')?'GBP converted':'quoted currency '+(f.quote?.currency||'unavailable'))+(end?' · observations to '+end:'');
       if(basis.textContent!==text)basis.textContent=text;
     }
   }
@@ -1212,7 +1166,7 @@ setTimeout(applyLayout,150);
     });
     document.querySelectorAll('#workspace-stage .panel .note, #workspace-stage .research-hint, #workspace-stage .mt-inline-notice').forEach(note=>{
       if(note.matches('label,form')||note.querySelector('input,select,textarea,button,[contenteditable]')||
-         note.closest('.research-notebook,form')||
+         note.closest('.research-notebook,form,#etf-issuer-snapshot')||note.matches('#etf-selected-meta,#etf-reference-identity,.source-provenance')||
          note.dataset.rdFolded||note.closest('table,details,.rd-gone')||
          /synthetic|warning|error|failed|unavailable/i.test(note.className+' '+note.textContent.slice(0,60)))return;
       if(note.textContent.trim().length<40)return;

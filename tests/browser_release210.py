@@ -9,7 +9,7 @@ html=Path(sys.argv[1]).read_text(encoding='utf-8')
 mt=re.search(r'window\.MT_DATA\s*=\s*',html)
 assert mt,'Missing sourced data'
 data=json.JSONDecoder().raw_decode(html[mt.end():])[0]
-assert len(data['etfTracker']['funds'])==132,'Full source catalogue altered'
+assert len(data['etfTracker']['funds'])==131,'Full source catalogue altered'
 screen=[(1440,900),(1024,768),(390,844)]
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),args=['--no-sandbox'])

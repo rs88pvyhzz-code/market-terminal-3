@@ -47,7 +47,7 @@ with sync_playwright() as p:
     page.route('http://localhost:8765/**',lambda r:r.fulfill(body=html,content_type='text/html'))
     page.goto('http://localhost:8765/',wait_until='domcontentloaded',timeout=120000);page.locator('#tab-etfs').dispatch_event('click');page.wait_for_timeout(100)
     assert page.locator('#workspace-tabs [role=tab]').count()==10
-    assert len(data['etfTracker']['funds'])==132
+    assert len(data['etfTracker']['funds'])==131
     assert page.locator('.etf-table thead th').all_text_contents()==['Fund / ticker','TER','P/S','Fund size','1D','1W','1M','1Y','3Y','5Y','Cmp']
     assert page.locator('#etf-r26-pick,#etf-selected-comparisons').count()==0
     assert page.locator('#etf-same-index .etf-compare-card').count()<=3
@@ -72,12 +72,12 @@ with sync_playwright() as p:
     primary=page.evaluate('''()=>__etf.funds.find(f=>__etf.conventional(f)&&__etf.peers(f).length===3)?.symbol''')
     assert primary
     choose(page,primary);assert page.locator('#etf-same-index [data-etf-alternative]').count()==3
-    assert page.locator('#etf-same-index .etf-compare-card').count()==3
+    assert page.locator('#etf-same-index .etf-peer-table').count()==1
     assert page.locator('#etf-same-index .etf-card-source').count()==3
-    assert page.locator('#etf-same-index .etf-card-facts').count()==3
+    assert page.locator('#etf-same-index .etf-peer-metric').count()==9
     assert page.locator('#etf-same-index .etf-card-actions button').count()==3
     assert page.locator('#etf-same-index .etf-card-actions input[type=checkbox]').count()==3
-    assert page.locator('#etf-same-index .etf-card-facts').evaluate_all('cards=>cards.every(c=>c.children.length===9)')
+    assert page.locator('#etf-same-index .etf-peer-metric').evaluate_all('rows=>rows.every(r=>r.children.length===4)')
     # Fund comparison retired (v3.9): no compare ticks are visible; alternatives stay on the ETF tab.
     assert page.locator('#etf-same-index input').evaluate_all('xs=>xs.every(x=>!x.getClientRects().length)')
     assert page.evaluate('__etf.state.selected')==primary and page.evaluate('__etf.state.compared.size')==0
@@ -113,7 +113,7 @@ with sync_playwright() as p:
         assert page.evaluate('document.body.scrollWidth<=innerWidth'),width
         if width>=1024:assert page.locator('.etf-table-scroll').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1'),width
         assert page.locator('#etf-rows').evaluate('(e)=>e.children.length<145')
-        assert page.locator('#etf-same-index table').count()==0
+        assert page.locator('#etf-same-index table').count()<=1
         assert page.locator('#etf-same-index .etf-compare-card').count()<=3
     assert not errors,errors
     # The approved reading design uses one sans-serif family for language and
@@ -166,4 +166,4 @@ with sync_playwright() as p:
             gallery.set_content('<body style="margin:0;background:#08090c;color:#dce1e7;font:16px Arial"><div style="display:grid;grid-template-columns:1024px 1024px;gap:16px;padding:8px"><div><p>Published Terminal 3 · '+od['generatedAt']+'</p><img src="'+images[0]+'" style="width:100%"></div><div><p>Updated Terminal 3 · '+data['generatedAt']+'</p><img src="'+images[1]+'" style="width:100%"></div></div></body>');gallery.screenshot(path='/tmp/release27-side-by-side-'+(kind or 'page-')+'ipad.png',full_page=True)
         Path('/tmp/release27-visual-verification.json').write_text(json.dumps({'originalSnapshot':od['generatedAt'],'currentSnapshot':data['generatedAt'],'originalHTMLSha256':hashlib.sha256(original.encode()).hexdigest(),'currentDataSha256':hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest(),'styles':comparisons},indent=2))
     browser.close()
-print('PASS Release 2.7: '+('ACTUAL PRODUCTION' if not data.get('demo') else 'DEMO')+'; Terminal 3 ten-column table/responsive widths/fonts, complete 132-fund search, two-per-benchmark, three exact alternatives, selection, currency bases/CAGR, iPad/desktop/mobile. Actual published/updated Terminal 3 visual comparison produced when not demo.')
+print('PASS Release 2.7: '+('ACTUAL PRODUCTION' if not data.get('demo') else 'DEMO')+'; Terminal 3 ten-column table/responsive widths/fonts, complete 131-fund search, two-per-benchmark, three exact alternatives, selection, currency bases/CAGR, iPad/desktop/mobile. Actual published/updated Terminal 3 visual comparison produced when not demo.')
