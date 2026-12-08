@@ -62,7 +62,7 @@ const reviewedIssuerEvidence=renderEtfIssuerVerified;
 renderEtfIssuerVerified=function(){
  reviewedIssuerEvidence();const f=ETF_BY_SYMBOL.get(etfState.selected),host=$('etf-issuer-snapshot');if(!host||!f)return;
  const info=host.querySelector(':scope > p.note');
- if(info)info.textContent=(f.snapshotIssuer||'Issuer evidence')+' · snapshot '+(f.snapshotCapturedAt||'not recorded')+' · AUM reporting date '+(f.fundSizeAsOf||'unconfirmed');
+ if(info)info.textContent=(f.snapshotIssuer||'Issuer evidence')+' · snapshot '+(f.snapshotCapturedAt||'not recorded')+' · Fund AUM '+(f.fundSize?etfFundSize(f):'unavailable')+' · AUM reporting date '+(f.fundSizeAsOf||'unconfirmed');
  sourceReviewEvidence(host,f);
 };
 const reviewedEtfDetails=etfDetails;

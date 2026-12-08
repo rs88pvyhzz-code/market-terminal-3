@@ -85,7 +85,7 @@ renderSameIndexETFs=function(){
   const cards=peers.map(p=>etfV5Card(p,'',true)),table=el('table','watch etf-peer-table');
   const head=el('thead'),names=el('tr');names.append(el('th','','Alternative'));
   peers.forEach((p,i)=>{const th=el('th');th.dataset.etfAlternative=p.symbol;
-   const card=cards[i];th.append(card.querySelector('h4'),card.querySelector('.etf-card-meta'),card.querySelector('.etf-card-actions'));names.append(th);
+   const card=cards[i],meta=card.querySelector('.etf-card-meta');meta.append(document.createTextNode(' · Quote currency '+(p.quote?.currency||'unavailable')));th.append(card.querySelector('h4'),meta,card.querySelector('.etf-card-actions'));names.append(th);
   });head.append(names);table.append(head);
   const body=el('tbody'),facts=cards.map(c=>[...c.querySelector('.etf-card-facts').children]);
   for(let i=0;i<facts[0].length;i++){const row=el('tr','etf-peer-metric');row.append(el('th','',facts[0][i].querySelector('span').textContent));
@@ -94,6 +94,7 @@ renderSameIndexETFs=function(){
   const sources=el('tr');sources.append(el('th','','Sources / dates'));
   for(const c of cards){const td=el('td');td.append(c.querySelector('.etf-card-source'));sources.append(td);}body.append(sources);table.append(body);target.append(table);
  }
+ $('etf-same-index-note').classList.add('source-provenance');
  $('etf-same-index-note').textContent='Exact catalogue benchmark and hedge labels; unspecified issuer return variants require verification. Up to three alternatives. Returns in these cards use each fund’s recorded return basis; chart comparisons use the selected period and basis. Local currencies can differ.';
  etfV5PeerLabels();
 };
