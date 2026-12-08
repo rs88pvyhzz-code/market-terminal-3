@@ -17,8 +17,8 @@
   function ukStamp(ms){
     var p={};new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',weekday:'short',timeZoneName:'short'})
       .formatToParts(new Date(ms)).forEach(function(x){p[x.type]=x.value;});
-    var hh=('0'+(+p.hour)).slice(-2);
-    return {date:(+p.day)+' '+MONTHS[+p.month-1],time:hh+':'+p.minute,zone:p.timeZoneName,wd:p.weekday,hour:+p.hour};
+    var hh=('0'+(+p.hour)).slice(-2),mm=('0'+(+p.month)).slice(-2),dd=('0'+(+p.day)).slice(-2);
+    return {date:(+p.day)+' '+MONTHS[+p.month-1],time:hh+':'+p.minute,zone:p.timeZoneName,wd:p.weekday,hour:+p.hour,ymd:p.year+'-'+mm+'-'+dd};
   }
   function ageText(min){
     if(!(min>=0))return '';
@@ -75,15 +75,23 @@
   }
   // Is the published page newer than the one on screen?
   function isNewer(currentStamp,publishedStamp){var a=parseStamp(currentStamp),b=parseStamp(publishedStamp);return !isNaN(a)&&!isNaN(b)&&b>a;}
-  // "2026-11-30 21:41 UTC" or "30 Nov 2026, 21:41 UTC" -> "30 Nov, 21:41" in UK time. Only text that says UTC is converted.
-  function ukFromUtcText(t){
-    var f=function(ms){var u=ukStamp(ms);return u.date+', '+u.time;};
+  // "2026-11-30 21:41 UTC" or "30 Nov 2026, 21:41 UTC" -> "30 Nov, 21:41" (+ " GMT"/" BST" if withZone) in UK time.
+  // Only text that says UTC is converted.
+  function ukFromUtcText(t,withZone){
+    var f=function(ms){var u=ukStamp(ms);return u.date+', '+u.time+(withZone?' '+u.zone:'');};
     return String(t)
       .replace(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})(?::\d{2})? UTC\b/g,function(m,y,mo,d,hm){return f(parseStamp(y+'-'+mo+'-'+d+' '+hm));})
       .replace(/(\d{1,2}) ([A-Z][a-z]{2}) (\d{4}),? (\d{2}:\d{2})(?::\d{2})? UTC\b/g,function(m,d,mon,y,hm){
         var i=MONTHS.indexOf(mon);if(i<0)return m;return f(parseStamp(y+'-'+('0'+(i+1)).slice(-2)+'-'+('0'+d).slice(-2)+' '+hm));});
   }
-  var api={parseStamp:parseStamp,ukStamp:ukStamp,ageText:ageText,pageState:pageState,summarise:summarise,isNewer:isNewer,ukFromUtcText:ukFromUtcText,TZ:TZ};
+  // "2026-11-30 21:41 UTC" -> "2026-11-30 21:41" in UK time (date rolls over if needed). For code that formats ISO strings itself.
+  function ukIsoFromUtcText(t){
+    return String(t).replace(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})(?::\d{2})? UTC\b/g,function(m,y,mo,d,hm){
+      var u=ukStamp(parseStamp(y+'-'+mo+'-'+d+' '+hm));return u.ymd+' '+u.time;});
+  }
+  // Everything else that says UTC on the page: timestamps get UK time and a zone name, "(UTC)" headings say "(UK time)".
+  function ukSweepText(t){return ukFromUtcText(t,true).replace(/\(UTC\)/g,'(UK time)');}
+  var api={parseStamp:parseStamp,ukStamp:ukStamp,ageText:ageText,pageState:pageState,summarise:summarise,isNewer:isNewer,ukFromUtcText:ukFromUtcText,ukIsoFromUtcText:ukIsoFromUtcText,ukSweepText:ukSweepText,TZ:TZ};
   if(typeof window!=='undefined')window.MT_FRESH=api;
   var D=window.MT_DATA;if(!D)return;
   var now=day(new Date().toISOString());
@@ -155,8 +163,39 @@
       if(v&&v.generatedAt&&isNewer(D.generatedAt,v.generatedAt))showBanner(v.generatedAt);
     }).catch(function(){});
   }
+  // ---- page-wide sweep: leftover UTC text becomes UK time ----
+  var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,SELECT:1,NOSCRIPT:1};
+  function sweep(root){
+    if(!root||!root.isConnected)return;   // the node may have been replaced since it was queued
+    var todo=[],n;
+    if(root.nodeType===3){
+      if(root.nodeValue&&root.nodeValue.indexOf('UTC')>-1&&root.parentElement&&!SKIP[root.parentElement.tagName]&&!root.parentElement.closest('#market-pulse'))todo.push(root);
+    }else if(root.nodeType===1&&document.createTreeWalker){
+      var w=document.createTreeWalker(root,4);
+      while((n=w.nextNode())){if(n.nodeValue&&n.nodeValue.indexOf('UTC')>-1&&n.parentElement&&!SKIP[n.parentElement.tagName]&&!n.parentElement.closest('#market-pulse'))todo.push(n);}
+    }
+    todo.forEach(function(t){var v=ukSweepText(t.nodeValue);if(v!==t.nodeValue)t.nodeValue=v;});
+  }
+  var pending=[],sweepTimer=null;
+  function queueSweep(nodes){
+    nodes.forEach(function(x){pending.push(x);});
+    if(sweepTimer)return;
+    sweepTimer=setTimeout(function(){sweepTimer=null;var batch=pending;pending=[];batch.forEach(sweep);},250);
+  }
+  function startSweep(){
+    queueSweep([document.body]);
+    if(typeof MutationObserver!=='function')return;
+    new MutationObserver(function(recs){
+      var nodes=[];
+      recs.forEach(function(r){
+        if(r.type==='characterData'){if(/UTC/.test(r.target.nodeValue||''))nodes.push(r.target);}
+        else r.addedNodes.forEach(function(a){if(a.nodeType===1||a.nodeType===3)nodes.push(a);});
+      });
+      if(nodes.length)queueSweep(nodes);
+    }).observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
   function start(){
-    paint();paintStatus();
+    paint();paintStatus();startSweep();
     setInterval(paintStatus,TICK_MS);
     setInterval(function(){if(!document.hidden)checkVersion();},POLL_MS);
     document.addEventListener('visibilitychange',function(){if(!document.hidden){paintStatus();if(Date.now()-lastCheck>60000)checkVersion();}});

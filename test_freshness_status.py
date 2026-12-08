@@ -31,6 +31,10 @@ HARNESS = textwrap.dedent("""
     out.sunday = F.pageState(at('2026-12-06 08:00 UTC'), at('2026-12-06 12:00 UTC'));        // weekend
     out.newer = [F.isNewer('2026-12-08 11:32 UTC', '2026-12-08 11:47 UTC'), F.isNewer('2026-12-08 11:32 UTC', '2026-12-08 11:32 UTC'),
                  F.isNewer('2026-12-08 11:32 UTC', '2026-12-08 11:10 UTC'), F.isNewer('No data', '2026-12-08 11:47 UTC'), F.isNewer('2026-12-08 11:32 UTC', null)];
+    out.sweep = [F.ukSweepText('Built 2026-12-08 14:41 UTC · not a guarantee'), F.ukSweepText('Built 2026-07-01 11:32 UTC'),
+                 F.ukSweepText('As of (UTC)'), F.ukSweepText('last quote 5 Nov 2026, 16:30 UTC'), F.ukSweepText('no zone here 2026-07-01 11:32'),
+                 F.ukSweepText('Quote 2026-07-01 23:30 UTC')];
+    out.iso = [F.ukIsoFromUtcText('2026-07-01 23:30 UTC'), F.ukIsoFromUtcText('2026-12-08 14:41:09 UTC'), F.ukIsoFromUtcText('2026-12-08 14:41')];
     console.log(JSON.stringify(out));
 """)
 
@@ -49,6 +53,14 @@ class FreshStatus(unittest.TestCase):
 
     def test_only_text_saying_utc_is_converted(self):
         self.assertEqual(self.o['ukText'], ['30 Nov, 21:41', '1 Jul, 12:32', '30 Nov, 21:41', '1 Jul, 12:32', '5 Nov, 16:30'])
+
+    def test_page_wide_sweep_converts_every_utc_timestamp_and_heading(self):
+        self.assertEqual(self.o['sweep'], [
+            'Built 8 Dec, 14:41 GMT · not a guarantee', 'Built 1 Jul, 12:32 BST', 'As of (UK time)',
+            'last quote 5 Nov, 16:30 GMT', 'no zone here 2026-07-01 11:32', 'Quote 2 Jul, 00:30 BST'])
+
+    def test_iso_form_rolls_the_date_over_in_summer(self):
+        self.assertEqual(self.o['iso'], ['2026-07-02 00:30', '2026-12-08 14:41', '2026-12-08 14:41'])
 
     def test_age_wording(self):
         self.assertEqual(self.o['ages'], ['just now', '14 min ago', '2 h 5 min ago', '1 h ago', '2 days ago'])

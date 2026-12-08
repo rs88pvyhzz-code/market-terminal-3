@@ -37,6 +37,7 @@ jobs:
           python tests/browser_compact.py /tmp/compact-demo.html
           python tests/browser_market_tables.py /tmp/compact-demo.html
           python tests/browser_layout.py /tmp/compact-demo.html
+          python tests/browser_uk_time.py /tmp/compact-demo.html
           python tests/browser_release212.py /tmp/compact-demo.html
           python tests/browser_release22.py /tmp/compact-demo.html
       - name: Load Terminal 3's own published snapshot for visual regression

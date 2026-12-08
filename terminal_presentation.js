@@ -586,7 +586,7 @@ function readableMetrics(){
     if(tile.classList.contains('metric-commentary'))tile.querySelectorAll('.layout-hidden').forEach(n=>n.classList.remove('layout-hidden'));
     for(const note of [...tile.children].slice(2)){
       if(note.children.length)continue;
-      const text=note.textContent;const next=text.replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\+00:00|Z| UTC)?/g,rawDate=>{const d=new Date(rawDate.includes('T')?rawDate:rawDate.replace(' ','T').replace(' UTC','Z'));if(!Number.isFinite(+d))return rawDate;return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';}).replace(/^Provider observation · /,'Updated ');
+      const text=note.textContent;const next=text.replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\+00:00|Z| UTC)?/g,rawDate=>{const d=new Date(rawDate.includes('T')?rawDate:rawDate.replace(' ','T').replace(' UTC','Z'));if(!Number.isFinite(+d))return rawDate;return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'})+' '+(window.MT_FRESH?window.MT_FRESH.ukStamp(+d).zone:'UTC');}).replace(/^Provider observation · /,'Updated ');
       if(next!==text){note.title=text;note.textContent=next;}
     }
   });
@@ -959,14 +959,15 @@ setTimeout(applyLayout,150);
 
   // "5 Nov 2026, 16:30 UTC" -> "5 Nov, 16:30";  "2026-11-05" -> "5 Nov"
   function shortTime(t){
-    return t.replace(/(\d{1,2} [A-Z][a-z]{2}) \d{4},? (\d{2}:\d{2})(?: UTC)?/g,'$1, $2')
+    return ukTimes(t).replace(/(\d{1,2} [A-Z][a-z]{2}) \d{4},? (\d{2}:\d{2})(?: UTC)?/g,'$1, $2')
             .replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?(?: UTC)?/g,(m,y,mo,d,hm)=>isoShort(y,mo,d)+(hm?', '+hm:''))
-            .replace(/ UTC\b/g,'');
+            .replace(/ (?:UTC|GMT|BST)\b/g,'');   // tiles are headed 'Quote times in UK time', so no zone per tile
   }
 
   function setText(el,t){if(el.textContent!==t)el.textContent=t}
   // Pulse tiles: show quote times in UK time (GMT in winter, BST in summer). Only text that says UTC is converted.
   function ukTimes(t){return window.MT_FRESH&&window.MT_FRESH.ukFromUtcText?window.MT_FRESH.ukFromUtcText(t):t}
+  function ukIso(t){return window.MT_FRESH&&window.MT_FRESH.ukIsoFromUtcText?window.MT_FRESH.ukIsoFromUtcText(t):t}
   function ukZone(){try{return window.MT_FRESH?window.MT_FRESH.ukStamp(Date.now()).zone:'UK'}catch(e){return 'UK'}}
 
   function header(){
@@ -983,7 +984,7 @@ setTimeout(applyLayout,150);
     }
     board.querySelectorAll('.r24-snapshot-item .mini').forEach(m=>{
       if(m.children.length)return;
-      setText(m,shortTime(ukTimes(m.textContent)));
+      setText(m,shortTime(m.textContent));
     });
   }
 
@@ -998,10 +999,10 @@ setTimeout(applyLayout,150);
     }
     cols.forEach(i=>{
       const h=heads[i];
-      if(h&&!/UTC/.test(h.textContent)&&!h.querySelector('button'))setText(h,h.textContent.trim()+' (UTC)');
+      if(h&&!h.querySelector('button')){const ht=h.textContent.trim();setText(h,/\(UTC\)/.test(ht)?ht.replace('(UTC)','(UK time)'):/UTC/.test(ht)?ht:ht+' (UK time)');}
       for(const tb of table.tBodies)for(const row of tb.rows){
         const c=row.cells[i];
-        if(c&&row.cells.length===heads.length&&!c.children.length&&/ UTC$/.test(c.textContent.trim()))setText(c,c.textContent.trim().replace(/ UTC$/,''));
+        if(c&&row.cells.length===heads.length&&!c.children.length&&/ UTC$/.test(c.textContent.trim()))setText(c,ukIso(c.textContent.trim()).replace(/ UTC$/,''));
       }
     });
   }
@@ -1061,7 +1062,7 @@ setTimeout(applyLayout,150);
   // Dates: one style everywhere. "2027-01-29" -> "29 Jan 2027"; "2026-11-13 21:15" -> "13 Nov 2026, 21:15";
   // "2026 SEP" -> "Sep 2026"; "2026 Q2" -> "Q2 2026".
   const ISO=/\b(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2})?)?(?: UTC)?\b/g;
-  const niceDate=t=>t.replace(ISO,(m,y,mo,d,hm)=>`${d}/${mo}/${y.slice(-2)}`+(hm?', '+hm:''))
+  const niceDate=t=>ukIso(t).replace(ISO,(m,y,mo,d,hm)=>`${d}/${mo}/${y.slice(-2)}`+(hm?', '+hm:''))
                      .replace(/^(\d{4}) ([A-Z]{3})$/,(m,y,mo)=>mo[0]+mo.slice(1).toLowerCase()+' '+y)
                      .replace(/^(\d{4}) (Q[1-4])$/,'$2 $1')
                      .replace(/^(\d{4})-(\d{2})$/,(m,y,mo)=>MONTHS[+mo-1]+' '+y);
