@@ -38,7 +38,7 @@ class SourceReview(unittest.TestCase):
         nav.update(sourceUrl='https://example.org/issuer',retrievedAt='2025-10-25',recovered=False)
         event={'from':'2025-10-23','to':'2025-10-24','priceFrom':7500,'priceTo':10100,'priceChangePct':100*(10100/7500-1)}
         quote={'currency':'GBp','priceAnomalies':[event]}
-        r=review.reconciliation(quote,nav,[])[0]
+        r=review.reconciliation(quote,nav,[{'symbol':'GBPUSD=X','date':'2025-10-23','close':None}])[0]
         self.assertNotIn('navGbpChangePct',r);self.assertIn('unitEvidence',r)
         fx=[{'date':'2025-10-23','symbol':'GBPUSD=X','close':1.3},{'date':'2025-10-24','symbol':'GBPUSD=X','close':1.31}]
         r=review.reconciliation(quote,nav,fx)[0]

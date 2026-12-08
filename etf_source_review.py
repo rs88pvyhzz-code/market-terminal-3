@@ -77,7 +77,8 @@ def reconciliation(quote, nav, fx_history):
                 for event in quote.get('priceAnomalies',[])]
     by_day = dict(nav['points'])
     fx = {r['date']: r['close'] for r in fx_history
-          if r.get('symbol') == 'GBPUSD=X' and r.get('close', 0) > 0}
+          if r.get('symbol') == 'GBPUSD=X' and isinstance(r.get('close'), (int,float))
+          and math.isfinite(r['close']) and r['close'] > 0}
     out = []
     for event in quote.get('priceAnomalies', []):
         a,b=event['from'],event['to']
