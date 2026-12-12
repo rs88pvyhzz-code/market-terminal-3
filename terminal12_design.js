@@ -117,8 +117,11 @@ function scrollToActiveTab(){
  const nav=get('workspace-tabs');if(!nav)return;
  for(const tab of nav.querySelectorAll('[role=tab]')){
   tab.addEventListener('click',()=>{
-   if(window.matchMedia('(max-width: 720px)').matches)
-    tab.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+   if(window.matchMedia('(max-width: 720px)').matches){
+    // Reveal the active tab horizontally without scrolling any page ancestor.
+    const nr=nav.getBoundingClientRect(),tr=tab.getBoundingClientRect();
+    nav.scrollTo({left:nav.scrollLeft+tr.left-nr.left-(nav.clientWidth-tr.width)/2,behavior:'smooth'});
+   }
   });
  }
 }

@@ -864,3 +864,29 @@ details.period-dates .time-box{margin-top:7px}
 #status-line.sl-old{color:#ff8b8b;border-color:#612a2a}
 #status-line.sl-old::before{background:#ff6b6b}
 #update-banner{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10000;max-width:92vw;padding:11px 18px;border:0;border-radius:24px;background:#1f7a4d;color:#fff;font:600 14px/1.3 var(--reading-sans,-apple-system,sans-serif);box-shadow:0 4px 18px rgba(0,0,0,.45);cursor:pointer}
+
+/* Phone scrolling: keep the main navigation, let selected-record banners flow.
+   The iPad/desktop layout and table widths are unchanged. */
+@media(max-width:700px){
+ #commandbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#09090b!important}
+ .watchlist-selected-header,#etf-tracker-panel .etf-detail>.row:first-child{position:static!important;top:auto!important}
+ .wrap{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+ .chart svg{touch-action:pan-y pinch-zoom}
+ #workspace-stage .panel,#workspace-stage .r24-support{scroll-margin-top:calc(var(--security-nav-height,100px) + 12px)!important}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+@media(max-width:700px){
+ /* Safari zooms focused text controls below 16px, disrupting page position. */
+ #workspace-stage input:not([type=checkbox]):not([type=radio]):not([type=range]),
+ #workspace-stage select,#workspace-stage textarea{font-size:16px!important;min-width:0}
+ #workspace-stage input:not([type=checkbox]):not([type=radio]):not([type=range]),
+ #workspace-stage select{min-height:40px}
+}
+/* A horizontal table must not trap a vertical page gesture. Older releases set
+   overscroll:contain on every table, even after removing its vertical limit. */
+#workspace-stage :is(.r28-table-scroll,.etf-table-scroll,.gilt-table-scroll,.mt-table-scroll,.constituents-scroll,.screener-scroll,.watchlist-table-scroll,.scroll,.small-scroll,.etf-peer-box,.mt-issuer-scroll,.mt-amundi-scroll,#ust-securities-scroll,#calendar-items,.calendar-list,.r210-company-events-scroll){overscroll-behavior-y:auto!important}
+@media(max-width:700px){
+ /* WebKit's implicit auto track can be wider than a two-column screener cell. */
+ #workspace-stage #mt-screener-form label{grid-template-columns:minmax(0,1fr);min-width:0}
+}
+@media(max-width:700px){.chart .tip{max-width:100%;white-space:normal;overflow-wrap:anywhere}}
