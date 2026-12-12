@@ -890,3 +890,8 @@ details.period-dates .time-box{margin-top:7px}
  #workspace-stage #mt-screener-form label{grid-template-columns:minmax(0,1fr);min-width:0}
 }
 @media(max-width:700px){.chart .tip{max-width:100%;white-space:normal;overflow-wrap:anywhere}}
+@media(max-width:700px){
+ /* Safari includes invisible native <option> text in a grid label's overflow.
+    Clip that widget overflow, not the table/page; the native picker is retained. */
+ #workspace-stage #mt-screener-form label{overflow:clip}
+}

@@ -30,7 +30,7 @@ Floating table-heading updates previously alternated geometry reads and cell-sty
 
 ### Small-screen obstructions and text controls
 
-Phone-only selected-record sticky banners now flow with their content while the main navigation remains sticky. The phone navigation background avoids the expensive backdrop blur. Safe-area bottom padding keeps the last content clear of the home indicator. Small-screen text/select controls use at least 16px to avoid Safari's focus zoom. A WebKit-only screener overflow at 375px was traced to an implicit auto grid track inside a filter label; an explicit shrinkable track keeps the control and its label within their allocated column. iPad/desktop typography and record-banner rules are unchanged.
+Phone-only selected-record sticky banners now flow with their content while the main navigation remains sticky. The phone navigation background avoids the expensive backdrop blur. Safe-area bottom padding keeps the last content clear of the home indicator. Small-screen text/select controls use at least 16px to avoid Safari's focus zoom. A WebKit-only screener overflow at 375px was traced to invisible native sort-option text extending the label overflow despite the select fitting its column. A shrinkable grid track and clipping that label’s widget overflow keep the page at 375px; the native picker, option labels and all table columns are retained. iPad/desktop typography and record-banner rules are unchanged.
 
 ### False financial coverage warnings
 

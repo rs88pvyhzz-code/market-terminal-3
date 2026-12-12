@@ -74,8 +74,13 @@ with sync_playwright() as p:
     # A stationary tap shows the data; the following pan cancels inspection.
     page.touchscreen.tap(x,y);page.wait_for_timeout(60)
     assert page.locator('#main-chart .tip').is_visible(),'touch tap lost data inspection'
-   before=page.evaluate('scrollY');swipe(x,y,-140);page.wait_for_timeout(150)
-   assert page.evaluate('scrollY')>before+20,'chart trapped vertical scroll'
+   # The plot can be the last item: test toward available page space.
+   before=page.evaluate('scrollY');remaining=page.evaluate('document.documentElement.scrollHeight-innerHeight-scrollY')
+   direction=-1 if remaining>100 else 1
+   distance=direction*min(140,(y-110) if direction<0 else (834-y))
+   assert abs(distance)>40,'no safe touch-drag space on the visible plot'
+   swipe(x,y,distance);page.wait_for_timeout(150)
+   assert abs(page.evaluate('scrollY')-before)>20,'chart trapped vertical scroll'
    if cdp:assert not page.locator('#main-chart .tip').is_visible(),'chart tooltip stayed active during pan'
  assert page.locator('#workspace-tabs [role=tab]').count()==10
  assert not errors,errors
