@@ -38,6 +38,7 @@ jobs:
           python tests/browser_market_tables.py /tmp/compact-demo.html
           python tests/browser_layout.py /tmp/compact-demo.html
           python tests/browser_mobile_scroll.py /tmp/compact-demo.html
+          python tests/deferred_delivery_browser.py /tmp/compact-demo.html
           python tests/browser_uk_time.py /tmp/compact-demo.html
           python tests/browser_release212.py /tmp/compact-demo.html
           python tests/browser_release22.py /tmp/compact-demo.html
@@ -45,20 +46,7 @@ jobs:
         env:
           SNAPSHOT_REPOSITORY: ${{ github.repository }}
         run: |
-          python - <<'PYCODE'
-          import os
-          from pathlib import Path
-          from urllib.request import urlopen
-          owner, repo = os.environ['SNAPSHOT_REPOSITORY'].split('/', 1)
-          url = f'https://{owner}.github.io/{repo}/'
-          with urlopen(url, timeout=60) as response:
-              content = response.read(100_000_001)
-          if len(content) > 100_000_000:
-              raise SystemExit('Published Terminal 3 snapshot too large')
-          destination=Path('/tmp/archived-production')
-          destination.mkdir(exist_ok=True)
-          (destination / 'terminal.html').write_bytes(content)
-          PYCODE
+          python tests/fetch_published_snapshot.py /tmp/archived-production/terminal.html
       - name: Verify current layout against unchanged production data
         run: |
           python tests/rebuild_snapshot.py /tmp/archived-production /tmp/compact-production.html
@@ -68,6 +56,7 @@ jobs:
           python tests/browser_layout.py /tmp/compact-production.html
           python tests/browser_mobile_scroll.py /tmp/compact-production.html
           python tests/browser_treasury_scroll.py /tmp/compact-production.html
+          python tests/deferred_delivery_browser.py /tmp/compact-production.html
       - name: Review screenshots
         if: always()
         uses: actions/upload-artifact@v4

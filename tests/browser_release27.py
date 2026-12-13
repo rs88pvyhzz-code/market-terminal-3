@@ -1,6 +1,7 @@
 """Original-ETF restoration: actual supplied payload, no financial fixtures."""
 import base64,json,math,os,re,sys,urllib.request,hashlib,datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 html=Path(sys.argv[1]).read_text();m=re.search(r'window\.MT_DATA\s*=\s*',html);data=json.JSONDecoder().raw_decode(html[m.end():])[0]
 # Data-source audit: do not mistake internally consistent CAGR arithmetic for correct prices.
@@ -44,7 +45,7 @@ def choose(page,symbol):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1024,'height':768});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route('http://localhost:8765/**',lambda r:r.fulfill(body=html,content_type='text/html'))
+    page.route('http://localhost:8765/**',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.resource_type=='document' else r.abort())
     page.goto('http://localhost:8765/',wait_until='domcontentloaded',timeout=120000);page.locator('#tab-etfs').dispatch_event('click');page.wait_for_timeout(100)
     assert page.locator('#workspace-tabs [role=tab]').count()==10
     assert len(data['etfTracker']['funds'])==131
@@ -65,7 +66,14 @@ with sync_playwright() as p:
         choose(page,symbol);assert symbol in page.locator('#etf-selected').inner_text()
         assert symbol in page.locator('#etf-quote-link').get_attribute('href')
         fund=next(f for f in data['etfTracker']['funds'] if f['symbol']==symbol)
-        if fund.get('quote',{}):assert fund['quote'].get('asOf','') in page.locator('#etf-selected-meta').inner_text()
+        quoted_at=(fund.get('quote') or {}).get('asOf')
+        if quoted_at:
+            # Independently preserve the actual observation in the terminal's
+            # approved UK presentation, rather than require the raw UTC string.
+            stamp=datetime.datetime.fromisoformat(quoted_at.replace(' UTC','+00:00')).astimezone(ZoneInfo('Europe/London'))
+            expected=f'{stamp.day} {stamp:%b}, {stamp:%H:%M}'
+            page.wait_for_function('(expected)=>document.querySelector("#etf-selected-meta").textContent.includes(expected)',arg=expected)
+            assert expected in page.locator('#etf-selected-meta').inner_text(),(symbol,quoted_at,expected)
         assert page.locator('#etf-same-index [data-etf-alternative]').count()<=3
         assert page.evaluate('''()=>{const f=__etf.funds.find(f=>f.symbol===__etf.state.selected),p=__etf.peers(f);return p.every(x=>x.symbol!==f.symbol&&__etf.key(x)===__etf.key(f))&&new Set(p.map(x=>x.isin||x.symbol)).size===p.length;}''')
     # A benchmark with at least three valid alternatives must genuinely display three.

@@ -15,7 +15,9 @@ permissions:
 jobs:
   actual-terminal:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Complete actual-data browser matrix exceeded 45 minutes after its source
+    # build passed. Keep every check and allow it to finish.
+    timeout-minutes: 60
     env:
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
@@ -77,7 +79,9 @@ jobs:
             python -m playwright install chromium
           fi
       - name: Browser verification of actual live payload
-        run: python tests/run_browser.py --live terminal.html
+        run: |
+          python tests/run_browser.py --live terminal.html
+          python tests/deferred_delivery_browser.py terminal.html
       - name: Upload actual terminal and source diagnostics for review
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,6 +89,7 @@ jobs:
           name: actual-terminal-source-verification
           path: |
             terminal.html
+            terminal.site/delivery.json
             terminal.sources.json
             public/source_verification.json
             public/news_verification.json
