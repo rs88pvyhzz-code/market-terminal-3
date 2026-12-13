@@ -164,26 +164,49 @@ def build(movers, fundamentals, history_rows, cache_file, today=None):
         reference={period:price_return(bp,date,days,minimum=MIN_POINTS[period])
                    for period,days in LOOKBACKS.items()}
         sector_records=[]
+        # Like-for-like benchmark: the equal-weight average of exactly the stocks that appear in the sector table.
+        # The market index is cap-weighted, so judging equal-weight sectors against it alone flatters or punishes
+        # them whenever the largest companies move differently from the average stock.
+        symbol_returns={}
+        for syms in sectorsymbols.values():
+            for sym in syms:
+                if sym not in symbol_returns:
+                    symbol_returns[sym]={period:price_return(history.get(sym,[]),date,days,MIN_POINTS[period])
+                                         for period,days in LOOKBACKS.items()}
+        equal_weight={}
+        for period in LOOKBACKS:
+            vals=[r[period] for r in symbol_returns.values() if r[period] is not None]
+            equal_weight[period]={'returnPct':round(sum(vals)/len(vals),3) if vals else None,'stocks':len(vals)}
+        # Fixed, fully observed cohort: no filling missing daily prices.
+        dates=[day for day,_ in bp if day <= date and
+               (safe_date(date)-safe_date(day)).days <= 365]
+        ew_by_day={}
+        if len(dates)>1:
+            ew_members=[]
+            for sym in symbol_returns:
+                selected=[p for p in history.get(sym,[]) if dates[0] <= p[0] <= dates[-1]]
+                values=dict(selected)
+                if all(day in values for day in dates) and not suspicious_gap(selected):ew_members.append(values)
+            if ew_members:
+                for day in dates:
+                    ew_by_day[day]=round(100*sum(v[day]/v[dates[0]] for v in ew_members)/len(ew_members),6)
         for sector,syms in sorted(sectorsymbols.items()):
             perf={};coverage={}
             for period,days in LOOKBACKS.items():
-                vals=[]
-                for sym in syms:
-                    r=price_return(history.get(sym,[]),date,days,MIN_POINTS[period])
-                    if r is not None:vals.append(r)
+                vals=[symbol_returns[sym][period] for sym in syms if symbol_returns[sym][period] is not None]
                 coverage[period]=len(vals)
                 sr=sum(vals)/len(vals) if vals else None
                 idx_return=reference[period]
+                ew=equal_weight[period]['returnPct']
                 perf[period]={
                     'sectorReturnPct':round(sr,3) if sr is not None else None,
                     'indexReturnPct':round(idx_return,3) if idx_return is not None else None,
-                    # Difference in percentage points, NOT a relative total return.
+                    'equalWeightReturnPct':ew,
+                    # Differences in percentage points, NOT relative total returns.
                     'relativePp':round(sr-idx_return,3) if sr is not None and idx_return is not None else None,
+                    'relativeToEqualWeightPp':round(sr-ew,3) if sr is not None and ew is not None else None,
                     'covered':len(vals)
                 }
-            # Fixed, fully observed cohort: no filling missing daily prices.
-            dates=[day for day,_ in bp if day <= date and
-                   (safe_date(date)-safe_date(day)).days <= 365]
             series=[]
             if len(dates)>1:
                 members=[]
@@ -196,14 +219,17 @@ def build(movers, fundamentals, history_rows, cache_file, today=None):
                 index=dict(bp)
                 if members:
                     for day in dates:
-                        series.append({'date':day,
+                        row={'date':day,
                           'sector':round(100*sum(v[day]/v[dates[0]] for v in members)/len(members),6),
                           'index':round(100*index[day]/index[dates[0]],6),
-                          'covered':len(members)})
+                          'covered':len(members)}
+                        if day in ew_by_day:row['equalWeight']=ew_by_day[day]
+                        series.append(row)
             sector_records.append({'sector':sector,'sectorMembers':len(syms),'periods':perf,'history':series})
         output_sectors.append({'id':mid,'name':market.get('name',mid),'date':date,'members':total,
           'sectorIdentified':sum(sectormembers.values()),
           'benchmark':benchmark,'referencePeriods':{k:None if v is None else round(v,3) for k,v in reference.items()},
+          'equalWeightPeriods':equal_weight,
           'sectors':sector_records,
           'method':'Equal-weight mean of covered constituent PRICE changes versus the selected broad-market price benchmark (Nasdaq 100 uses QQQ ETF as a proxy); local quote currency, excludes dividends; current sector classification (survivorship bias).',
           'source':'Current constituents, Yahoo sector labels, stored Yahoo historical closing prices'})

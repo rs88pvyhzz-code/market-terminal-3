@@ -15,7 +15,7 @@ assert len(data['etfTracker']['funds'])==131
 def check_sectors(page):
     """Keep six logical columns, including an honest six-column empty state."""
     assert page.locator('#analytics-sectors thead th').all_text_contents()==[
-        'Sector','Relative (pp)','Sector move','Index move','Covered / identified','Relative bar']
+        'Sector','Vs equal-weight (pp)','Sector move','Vs index (pp)','Covered / identified','Relative bar']
     rows=page.locator('#sector-rows tr')
     assert rows.count()>0, 'Sector table must render data or an explicit coverage notice'
     for row in rows.all():
@@ -25,11 +25,11 @@ def check_sectors(page):
             assert cells.first.is_visible() and 'No sector' in cells.first.inner_text()
         else:
             assert cells.count()==6, 'Sector data rows must retain all six columns'
-            assert cells.nth(1).is_visible(), 'Relative outperformance must be visible'
+            assert cells.nth(1).is_visible(), 'Relative outperformance (against the same stocks) must be visible'
             if page.viewport_size['width']<=760:
                 context=row.locator('.r212-sector-context')
                 assert context.is_visible(), 'Sector/index returns and coverage must remain readable on mobile'
-                assert all(label in context.inner_text() for label in ['Sector ', 'index ', 'covered '])
+                assert all(label in context.inner_text() for label in ['Sector ', 'equal-weight ', 'index ', 'covered '])
 
 with sync_playwright() as p:
     browser=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM_EXECUTABLE']} if os.environ.get('CHROMIUM_EXECUTABLE') else {}),headless=True,args=['--no-sandbox'])
@@ -59,7 +59,7 @@ with sync_playwright() as p:
     assert page.locator('#analytics-sectors .r212-filter-group').count()==2
     assert page.locator('#analytics-rolling .r212-filter-group').first.locator('label').inner_text()=='INSTRUMENT'
     heads=page.locator('#analytics-sectors thead th').all_text_contents()
-    assert heads[:2]==['Sector','Relative (pp)'],heads
+    assert heads[:2]==['Sector','Vs equal-weight (pp)'],heads
     assert page.locator('#r212-valuation-fold').count()==0
     check_sectors(page)
 
@@ -69,11 +69,14 @@ with sync_playwright() as p:
         fixture=copy.deepcopy(data)
         fixture['marketAnalytics']['sectorPerformance']=[{
             'id':'SP500','name':'Synthetic sector fixture','date':data.get('generatedAt','')[:10],
+            'benchmark':'^SYN','referencePeriods':{'3M':-8},'equalWeightPeriods':{'3M':{'returnPct':1.2,'stocks':5}},
             'sectors':[
                 {'sector':'Synthetic growth','sectorMembers':2,'periods':{'3M':{
-                    'covered':2,'sectorReturnPct':4,'indexReturnPct':1,'relativePp':3}}},
+                    'covered':2,'sectorReturnPct':4,'indexReturnPct':-8,'equalWeightReturnPct':1.2,
+                    'relativePp':12,'relativeToEqualWeightPp':2.8}}},
                 {'sector':'Synthetic defensive','sectorMembers':3,'periods':{'3M':{
-                    'covered':3,'sectorReturnPct':-1,'indexReturnPct':1,'relativePp':-2}}}]}]
+                    'covered':3,'sectorReturnPct':-1,'indexReturnPct':-8,'equalWeightReturnPct':1.2,
+                    'relativePp':7,'relativeToEqualWeightPp':-2.2}}}]}]
         _,end=json.JSONDecoder().raw_decode(html[m.end():])
         fixture_html=html[:m.end()]+json.dumps(fixture)+html[m.end()+end:]
         sector_page=browser.new_page(viewport={'width':390,'height':844})
@@ -82,8 +85,16 @@ with sync_playwright() as p:
         sector_page.goto('http://localhost:8765/',wait_until='domcontentloaded',timeout=120000)
         sector_page.locator('#tab-analytics').dispatch_event('click')
         assert sector_page.locator('#sector-rows tr').count()==2
-        assert sector_page.locator('#sector-rows tr').first.locator('td').nth(1).inner_text()=='+3.00pp'
-        assert sector_page.locator('#sector-rows tr').nth(1).locator('td').nth(1).inner_text()=='-2.00pp'
+        # The two yardsticks are stated once, above the table, instead of repeating the index on every row.
+        box=sector_page.locator('#sector-benchmarks').inner_text().replace('−','-')
+        assert '-8.00%' in box and '+1.20%' in box and '5 stocks' in box and 'equal-weight' in box.lower(), box
+        assert 'Average stock vs index' in box and '+9.20pp' in box and 'biggest companies lagged' in box, box
+        rows_=sector_page.locator('#sector-rows tr')
+        # Primary column: against the same stocks; secondary column: against the index (not one repeated figure).
+        assert rows_.first.locator('td').nth(1).inner_text()=='+2.80pp'
+        assert rows_.nth(1).locator('td').nth(1).inner_text()=='-2.20pp'
+        assert rows_.first.locator('td').nth(3).inner_text()=='+12.00pp'
+        assert rows_.nth(1).locator('td').nth(3).inner_text()=='+7.00pp'
         for width,visible in [(390,2),(1024,5),(1440,6)]:
             sector_page.set_viewport_size({'width':width,'height':844})
             check_sectors(sector_page)

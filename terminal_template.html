@@ -779,11 +779,12 @@ h2{font:600 15px/1.35 var(--font);color:var(--amber);margin:0}h3{font:500 13px v
   <p class="note" id="breadth-note"></p>
 </section>
 <section class="panel" id="analytics-sectors">
- <div class="row"><div><h2>SECTOR RELATIVE PERFORMANCE</h2><p class="note">Current constituent price returns against their benchmark. Equal-weight sector sample, not a sector index; returns exclude dividends.</p></div></div>
+ <div class="row"><div><h2>SECTOR RELATIVE PERFORMANCE</h2><p class="note">Each sector is judged against the average of the same stocks, so the comparison is like-for-like. The index is shown for reference. Equal-weight sector sample, not a sector index; returns exclude dividends.</p></div></div>
  <div class="research-controls"><label class="mini" for="sector-index">INDEX</label><select id="sector-index" class="field" aria-label="Choose index for sector returns"></select>
   <label class="mini" for="sector-period">PERIOD</label><select id="sector-period" class="field" aria-label="Sector returns time frame"><option value="1W">1 week</option><option value="1M">1 month</option><option value="3M">3 months</option><option value="6M">6 months</option><option value="1Y">1 year</option></select></div>
- <div class="analytic-scroll"><table class="watch"><thead><tr><th>Sector</th><th class="n">Relative (pp)</th><th class="n">Sector move</th><th class="n">Index move</th><th class="n">Covered / identified</th><th>Relative bar</th></tr></thead><tbody id="sector-rows"></tbody></table></div>
- <p class="mt-inline-notice" id="sector-method">Equal-weight returns of covered stocks versus the market index. This is a sample, not an official sector index. Coverage refers to identified stocks.</p>
+ <div class="sector-benchmarks" id="sector-benchmarks" role="group" aria-label="Benchmarks for the selected index and period"></div>
+ <div class="analytic-scroll"><table class="watch"><thead><tr><th>Sector</th><th class="n">Vs equal-weight (pp)</th><th class="n">Sector move</th><th class="n">Vs index (pp)</th><th class="n">Covered / identified</th><th>Relative bar</th></tr></thead><tbody id="sector-rows"></tbody></table></div>
+ <p class="mt-inline-notice" id="sector-method">Equal-weight means every stock counts the same. The index counts each company by its size, so the biggest companies move it most. Sectors are compared with the equal-weight average of the same stocks; the index column is for reference. This is a sample, not an official sector index. Coverage refers to identified stocks.</p>
  <p class="note" id="sector-note"></p>
 </section>
 <section class="panel" id="analytics-rolling">
@@ -2025,6 +2026,20 @@ function renderBreadth(){
  $('breadth-note').textContent=m.name+' · '+m.date+' · '+quote+'/'+m.members+' same-day quotes; '+m.eligible200+'/'+m.members+' complete 200-day histories ('+fmt(breadthPct,1)+'% coverage). Percentages are calculated ONLY among eligible shares, not all index members. Current membership is used, introducing survivorship bias. 52-week highs and lows use daily closes, not intraday prices. '+(breadthPct<70?'LOW COVERAGE — not representative of the whole index.':'');
 }
 let sectorChartSelection='';
+// The two yardsticks, once, above the table, with a plain reading of the gap between them.
+function renderSectorBenchmarks(m,range){
+ const box=$('sector-benchmarks');if(!box)return;box.replaceChildren();
+ const ref=m.referencePeriods?.[range],ew=m.equalWeightPeriods?.[range];
+ if(ref==null&&ew?.returnPct==null)return;
+ const item=(label,value,sub,unit)=>{const d=el('div','sector-bench');d.append(el('span','sb-label',label),el('strong','sb-value '+tone(value),value==null?'—':unit==='pp'?(value>0?'+':'')+fmt(value,2)+'pp':pc(value)),el('span','sb-sub',sub));return d;};
+ box.append(item((m.name||m.benchmark)+' index (size-weighted)',ref,'what the market headline shows'));
+ if(ew?.returnPct!=null){
+  box.append(item('Same '+ew.stocks+' stocks, equal-weight',ew.returnPct,'each stock counts the same; sectors below are measured against this'));
+  if(ref!=null){const gap=ew.returnPct-ref;
+   const words=gap>2?'The average stock did better than the index: the biggest companies lagged.':gap<-2?'The average stock did worse than the index: the biggest companies led.':'Little difference: the biggest companies moved with the average stock.';
+   box.append(item('Average stock vs index',gap,words,'pp'));}
+ }
+}
 function renderSectors(){
  const rows=extraAnalytics.sectorPerformance||[],market=$('sector-index'),period=$('sector-period'),body=$('sector-rows');
  if(!market||!body||!period)return;
@@ -2033,19 +2048,22 @@ function renderSectors(){
  market.value=analyticState.sectorMarket;period.value=analyticState.sectorRange;
  const m=rows.find(x=>x.id===analyticState.sectorMarket),range=analyticState.sectorRange;
  body.replaceChildren();if(!m){const tr=el('tr');const c=td(tr,'No sector classifications/history available yet.');c.colSpan=6;body.append(tr);$('sector-note').textContent='';return;}
- const sectors=[...m.sectors].sort((a,b)=>{const av=a.periods?.[range]?.relativePp,bv=b.periods?.[range]?.relativePp;
+ const rel=x=>{const d=x.periods?.[range];return d?.relativeToEqualWeightPp??d?.relativePp;};
+ const sectors=[...m.sectors].sort((a,b)=>{const av=rel(a),bv=rel(b);
   return av==null?1:bv==null?-1:bv-av||a.sector.localeCompare(b.sector);});
+ renderSectorBenchmarks(m,range);
  for(const item of sectors){const d=item.periods?.[range]||{},n=d.covered||0,ratio=item.sectorMembers?fmt(n/item.sectorMembers*100,0)+'%':'—',tr=el('tr');
   tr.style.cursor='pointer';tr.tabIndex=0;tr.setAttribute('aria-label','Show '+item.sector+' history');
   const choose=()=>{sectorChartSelection=item.sector;renderSectors();};tr.onclick=choose;tr.onkeydown=e=>{if(e.key==='Enter'){choose();}};
   const title=td(tr,item.sector);
-  title.append(el('span','r212-sector-context','Sector '+(d.sectorReturnPct==null?'—':pc(d.sectorReturnPct))+' · index '+(d.indexReturnPct==null?'—':pc(d.indexReturnPct))+' · covered '+n+'/'+item.sectorMembers));
-  td(tr,d.relativePp==null?'—':(d.relativePp>0?'+':'')+fmt(d.relativePp,2)+'pp','n '+tone(d.relativePp));
+  title.append(el('span','r212-sector-context','Sector '+(d.sectorReturnPct==null?'—':pc(d.sectorReturnPct))+' · equal-weight '+(d.equalWeightReturnPct==null?'—':pc(d.equalWeightReturnPct))+' · index '+(d.indexReturnPct==null?'—':pc(d.indexReturnPct))+' · covered '+n+'/'+item.sectorMembers));
+  const ppText=v=>v==null?'—':(v>0?'+':'')+fmt(v,2)+'pp';
+  td(tr,ppText(d.relativeToEqualWeightPp),'n '+tone(d.relativeToEqualWeightPp));
   td(tr,d.sectorReturnPct==null?'—':pc(d.sectorReturnPct),'n '+tone(d.sectorReturnPct));
-  td(tr,d.indexReturnPct==null?'—':pc(d.indexReturnPct),'n '+tone(d.indexReturnPct));
+  td(tr,ppText(d.relativePp),'n '+tone(d.relativePp)+' sector-vs-index');
   td(tr,n+' / '+item.sectorMembers+' ('+ratio+')','n');
-  const cell=td(tr,'');if(d.relativePp!=null){const bar=el('div','sector-bar');const fill=el('span','sector-fill '+(d.relativePp>=0?'plus':'minus'));
-   fill.style.width=Math.min(100,Math.abs(d.relativePp)/20*100)+'%';bar.append(fill);cell.append(bar);}
+  const barValue=d.relativeToEqualWeightPp??d.relativePp,cell=td(tr,'');if(barValue!=null){const bar=el('div','sector-bar');const fill=el('span','sector-fill '+(barValue>=0?'plus':'minus'));
+   fill.style.width=Math.min(100,Math.abs(barValue)/20*100)+'%';bar.append(fill);cell.append(bar);}
   body.append(tr);
  }
  if(!sectors.length){const tr=el('tr');const c=td(tr,'No sectors reported by the free provider for this index.');c.colSpan=6;body.append(tr);}
@@ -2056,8 +2074,9 @@ function renderSectors(){
  const history=raw.filter(x=>x.date>=cut),first=history[0];
  if(history.length>1){chart('sector-history',[
  {name:selectedSector.sector,pts:history.map(x=>({date:x.date,v:100*x.sector/first.sector})),color:AMBER},
- {name:m.benchmark,pts:history.map(x=>({date:x.date,v:100*x.index/first.index})),color:AQUA,reference:true}],{format:v=>fmt(v,1),aria:selectedSector.sector+' versus '+m.benchmark});
- chartHost.append(el('p','note',selectedSector.sector+' vs '+m.benchmark+' · '+range+' · '+first.covered+' stocks with complete matched history. Equal initial weights over the stored year; prices only. Click a sector row to change.'));}
+ {name:(m.name||m.benchmark)+' index (size-weighted)',pts:history.map(x=>({date:x.date,v:100*x.index/first.index})),color:AQUA,reference:true},
+ ...(first.equalWeight?[{name:'Same stocks, equal-weight',pts:history.map(x=>({date:x.date,v:100*x.equalWeight/first.equalWeight})),color:'#b6bcc8',reference:true}]:[])],{format:v=>fmt(v,1),aria:selectedSector.sector+' versus the same stocks equal-weight and '+m.benchmark});
+ chartHost.append(el('p','note',selectedSector.sector+' vs the same stocks and '+m.benchmark+' · '+range+' · '+first.covered+' stocks with complete matched history. Equal initial weights over the stored year; prices only. Click a sector row to change.'));}
  else empty('sector-history','Insufficient complete matched history for this sector.');
  const hasData=sectors.filter(x=>x.periods?.[range]?.covered>0).length;
  $('sector-note').textContent=m.name+' · quote date '+m.date+' · reference '+m.benchmark+' · sector identified for '+m.sectorIdentified+'/'+m.members+' members; '+hasData+'/'+sectors.length+' sectors with '+range+' returns. Equal-weight average of available constituent PRICE returns minus the CAP-weight index PRICE return (percentage-point gap). This is a covered-sample proxy, NOT an official sector index or total return. Current members and sectors introduce survivorship bias; prices are quoted locally; weekends/holidays and split anomalies are filtered.';

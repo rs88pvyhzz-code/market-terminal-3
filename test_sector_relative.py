@@ -53,13 +53,37 @@ class SectorMaths(unittest.TestCase):
             self.assertAlmostEqual(s['periods']['3M']['sectorReturnPct'], want, places=2)
             self.assertEqual(s['periods']['3M']['covered'], len(members))
 
-    def test_a_falling_cap_weighted_index_can_sit_below_an_equal_weight_average(self):
-        # Documents the comparison the table makes: equal-weight sectors against a cap-weighted index.
-        # Here the index is down ~8% while the equal-weight mean of all four stocks is only mildly down,
-        # so most sectors show positive 'relative' without beating anything like-for-like.
-        eq = sum(s['periods']['3M']['sectorReturnPct'] * s['sectorMembers'] for s in self.sp['sectors']) / 4
-        self.assertGreater(eq, self.sp['referencePeriods']['3M'])
+    def _ret(self, sym):
+        pts = series(*self.stocks[sym][1:]); base = [c for d, c in pts if d <= (END - dt.timedelta(days=90)).isoformat()][-1]
+        return 100 * (pts[-1][1] / base - 1)
 
+    def test_equal_weight_benchmark_is_the_mean_of_all_the_stocks_in_the_table(self):
+        want = sum(self._ret(s) for s in self.stocks) / len(self.stocks)
+        self.assertAlmostEqual(self.sp['equalWeightPeriods']['3M']['returnPct'], want, places=2)
+        self.assertEqual(self.sp['equalWeightPeriods']['3M']['stocks'], 4)
+        for s in self.sp['sectors']:
+            self.assertEqual(s['periods']['3M']['equalWeightReturnPct'], self.sp['equalWeightPeriods']['3M']['returnPct'])
+
+    def test_relative_to_equal_weight_is_sector_minus_the_same_stocks(self):
+        for s in self.sp['sectors']:
+            p = s['periods']['3M']
+            self.assertAlmostEqual(p['relativeToEqualWeightPp'], p['sectorReturnPct'] - p['equalWeightReturnPct'], places=2)
+
+    def test_like_for_like_comparison_nets_to_zero_across_the_stocks(self):
+        # The point of the benchmark: stock-count-weighted relative figures cancel exactly.
+        total = sum(s['periods']['3M']['relativeToEqualWeightPp'] * s['periods']['3M']['covered'] for s in self.sp['sectors'])
+        self.assertAlmostEqual(total, 0, places=2)
+
+    def test_index_can_differ_widely_from_the_equal_weight_average(self):
+        # Documents why the old table misled: equal-weight sectors judged only against a cap-weighted index.
+        self.assertGreater(self.sp['equalWeightPeriods']['3M']['returnPct'], self.sp['referencePeriods']['3M'] + 5)
+
+    def test_history_rows_carry_the_equal_weight_line_starting_at_100(self):
+        for s in self.sp['sectors']:
+            rows = s['history']
+            self.assertTrue(rows and all('equalWeight' in r for r in rows))
+            self.assertAlmostEqual(rows[0]['equalWeight'], 100, places=3)
+        self.assertEqual(len({tuple(r['equalWeight'] for r in s['history']) for s in self.sp['sectors']}), 1)  # one market-wide line
 
 if __name__ == '__main__':
     unittest.main()

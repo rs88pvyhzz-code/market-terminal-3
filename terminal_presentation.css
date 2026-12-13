@@ -895,3 +895,12 @@ details.period-dates .time-box{margin-top:7px}
     Clip that widget overflow, not the table/page; the native picker is retained. */
  #workspace-stage #mt-screener-form label{overflow:clip}
 }
+
+/* Sector benchmarks box (terminal_template.html renderSectorBenchmarks) */
+.sector-benchmarks{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.sector-benchmarks:empty{display:none}
+.sector-bench{flex:1 1 210px;display:flex;flex-direction:column;gap:2px;padding:9px 12px;border:1px solid #2a2a30;border-radius:6px;background:#101015}
+.sector-bench .sb-label{font:12px/1.35 var(--reading-sans,-apple-system,sans-serif);color:#9aa4b2}
+.sector-bench .sb-value{font:600 20px/1.25 var(--font,ui-monospace,Menlo,monospace)}
+.sector-bench .sb-sub{font:12px/1.4 var(--reading-sans,-apple-system,sans-serif);color:#8b93a1}
+#sector-rows td.sector-vs-index{opacity:.72}
