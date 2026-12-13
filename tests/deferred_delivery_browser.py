@@ -1,11 +1,23 @@
 """Serve the actual split delivery (not a route returning HTML for every asset).
 Usage: python tests/deferred_delivery_browser.py /path/to/full/terminal.html
 """
-import functools,http.server,json,os,sys,threading
+import difflib,functools,http.server,json,os,sys,threading,time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from deferred_site import publish,extract
 from playwright.sync_api import sync_playwright
+audit_time=int(time.time()*1000)
+def briefing_text(page):
+ # Wait for scheduled layout/source-date painting, keeping every displayed fact
+ # in the comparison. Fast CI can observe aria-selected before the next frame.
+ deadline=time.monotonic()+15;previous=None;stable_since=time.monotonic()
+ while time.monotonic()<deadline:
+  current=page.locator('#view-overview').inner_text()
+  if current!=previous:previous=current;stable_since=time.monotonic()
+  elif time.monotonic()-stable_since>=.4:return current
+  page.wait_for_timeout(50)
+ raise AssertionError('Overview did not settle for comparison')
+
 source=Path(sys.argv[1]);site=source.with_suffix('.site');report=publish(source,site);data=extract(source.read_text())[0]
 # Validate every production asset against its original source group, including
 # missing values, source dates, provenance, price bases and financial inputs.
@@ -30,6 +42,8 @@ with sync_playwright() as p:
  assert sizes,'No supported browser width selected'
  for width,height in sizes:
   page=browser.new_page(viewport={'width':width,'height':height},has_touch=width<1100,is_mobile=width<1100)
+  # Fix wall-clock labels only; browser timers/animation frames still run.
+  page.clock.set_fixed_time(audit_time)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   # Existing external history/version refresh isn't part of immutable delivery.
   page.route('**/stock_history/**',lambda r:r.abort());page.route('**/version.json*',lambda r:r.fulfill(json={'generatedAt':data['generatedAt']}))
@@ -40,7 +54,7 @@ with sync_playwright() as p:
   assert page.evaluate('MT_DEFERRED.status().requests')==0,'Hidden panels fetched deferred data at startup'
   assert page.locator('#view-overview').is_visible()
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
-  initial_overview=page.locator('#view-overview').inner_text()
+  initial_overview=briefing_text(page)
   # A later navigation must win while downloads are pending.
   page.locator('#tab-fx').dispatch_event('click');page.locator('#tab-overview').dispatch_event('click')
   page.evaluate("MT_DEFERRED.ensure('fx')")
@@ -63,15 +77,17 @@ with sync_playwright() as p:
   assert page.evaluate('MT_DATA.company_history.length')==len(data.get('company_history',[]))
   assert page.evaluate('MT_DATA.etfTracker.history.length')==len(data['etfTracker']['history'])
   # Exact same briefing remains available after the detailed data is restored.
-  assert page.locator('#view-overview').inner_text()==initial_overview
+  final_overview=briefing_text(page)
+  assert final_overview==initial_overview,'\n'.join(difflib.unified_diff(initial_overview.splitlines(),final_overview.splitlines(),fromfile='initial',tofile='restored'))
   if width==1440:
    reference=browser.new_page(viewport={'width':width,'height':height})
+   reference.clock.set_fixed_time(audit_time)
    reference.route('**/stock_history/**',lambda r:r.abort())
    reference.route('**/version.json*',lambda r:r.fulfill(json={'generatedAt':data['generatedAt']}))
    reference.goto(url+'terminal-full.html',wait_until='domcontentloaded',timeout=120000)
    reference.wait_for_function('document.querySelector("#view-overview") && !document.querySelector("#view-overview").hidden',timeout=120000)
-   reference.wait_for_timeout(500)
-   assert reference.locator('#view-overview').inner_text()==initial_overview,'Initial briefing differs from full snapshot'
+   reference_overview=briefing_text(reference)
+   assert reference_overview==initial_overview,'\n'.join(difflib.unified_diff(initial_overview.splitlines(),reference_overview.splitlines(),fromfile='bootstrap',tofile='complete snapshot'))
    reference.close()
   # Repeated visits reuse data; no second full download or duplicate rows.
   requests=page.evaluate('MT_DEFERRED.status().requests');page.evaluate("MT_DEFERRED.ensure('quality')");assert page.evaluate('MT_DEFERRED.status().requests')==requests
