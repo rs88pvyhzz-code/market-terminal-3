@@ -25,7 +25,10 @@ with sync_playwright() as p:
  if engine=='chromium':options.update(executable_path=os.getenv('CHROMIUM_EXECUTABLE','/usr/bin/chromium'),args=['--no-sandbox'])
  elif os.getenv('WEBKIT_AUDIT_EXECUTABLE'):options['executable_path']=os.environ['WEBKIT_AUDIT_EXECUTABLE']
  browser=getattr(p,engine).launch(**options)
- for width,height in [(390,844),(1024,768),(1440,900)]:
+ sizes=[(390,844),(1024,768),(1440,900)]
+ if os.getenv('DELIVERY_WIDTHS'):sizes=[s for s in sizes if str(s[0]) in os.environ['DELIVERY_WIDTHS'].split(',')]
+ assert sizes,'No supported browser width selected'
+ for width,height in sizes:
   page=browser.new_page(viewport={'width':width,'height':height},has_touch=width<1100,is_mobile=width<1100)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   # Existing external history/version refresh isn't part of immutable delivery.

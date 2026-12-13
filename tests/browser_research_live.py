@@ -12,8 +12,11 @@ with sync_playwright() as p:
     browser=p.chromium.launch(**({'executable_path':executable} if executable else {}),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1440,'height':1100});errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route('http://localhost:8765/**',lambda route:route.fulfill(body=html,content_type='text/html'))
-    page.goto('http://localhost:8765/',wait_until='domcontentloaded')
+    # Only the document is HTML. Returning a 55 MB page for JSON archive
+    # requests masks missing resources and stalls the browser protocol.
+    page.route('http://localhost:8765/**',lambda route:route.fulfill(body=html,content_type='text/html')
+               if route.request.resource_type=='document' else route.abort())
+    page.goto('http://localhost:8765/',wait_until='domcontentloaded',timeout=120000)
     page.locator('#tab-companies').dispatch_event('click')
     for symbol in ['SHEL.L','MSFT','HSBA.L']:
         page.locator('#company-pick').select_option(symbol);page.wait_for_timeout(100)

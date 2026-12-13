@@ -10,10 +10,10 @@ current frontend, served over a local HTTP server:
 
 | Artifact | Bytes | Approximate MB |
 | --- | ---: | ---: |
-| Complete page | 55,497,696 | 55.50 |
-| Initial page | 10,743,335 | 10.74 |
-| Complete page, local gzip estimate | 7,415,151 | 7.42 |
-| Initial page, local gzip estimate | 1,621,792 | 1.62 |
+| Complete page | 55,497,844 | 55.50 |
+| Initial page | 10,743,483 | 10.74 |
+| Complete page, local gzip estimate | 7,415,221 | 7.42 |
+| Initial page, local gzip estimate | 1,621,861 | 1.62 |
 
 This is **80.6% less initial HTML**, or **78.1% less using the same local gzip
 compression**. Actual GitHub Pages transfer encoding and speed depend on the CDN
@@ -80,10 +80,15 @@ checksums, full-snapshot preservation and bounded generation retention.
 HTTP. It checks zero initial deferred requests, complete restored histories and
 records, all ten tabs, six research views for Shell/Microsoft/HSBC, phone/iPad/
 desktop width, repeated-navigation reuse, navigation races, failed requests,
-checksum rejection and retry. It compares the initial Overview with the full
+checksum rejection and retry, with a fresh HTTP request after a failed cached response. It compares the initial Overview with the full
 snapshot. Synthetic runs remain explicitly labelled; actual-data runs do not
 replace any financial values with fixtures.
 
 The research, compact-layout and production-source workflows run this delivery
 check in addition to the existing full-snapshot regressions. Publication remains
 subject to the existing checks and review process.
+
+The legacy live-research browser harness now serves HTML only for document
+requests and permits 120 seconds to load the large offline snapshot. JSON
+requests no longer receive a duplicate 55 MB HTML response; financial and
+research assertions are unchanged.

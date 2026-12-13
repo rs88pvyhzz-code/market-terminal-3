@@ -1,7 +1,7 @@
 /* Delivery only: the verified snapshot remains the authority for every figure. */
 (function(){
  const manifest=D._deferred;if(!manifest)return;
- const pending=new Map(),done=new Set(),groups=new Map();let sequence=0,network=0,lastProgress=0;
+ const pending=new Map(),failed=new Set(),done=new Set(),groups=new Map();let sequence=0,network=0,lastProgress=0;
  const baseActivate=activateWorkspace,baseHistory=loadCompanyHistory;
  const notice=document.createElement('div');notice.id='mt-data-loading';notice.setAttribute('role','status');
  notice.style.cssText='padding:8px 12px;border:1px solid #45515e;background:#151c24;color:#dbe4ed;position:fixed;bottom:env(safe-area-inset-bottom,0px);left:0;right:0;z-index:10001';notice.hidden=true;
@@ -16,13 +16,13 @@
   if(pending.has(desc.url))return pending.get(desc.url);
   const task=(async()=>{
    if(!/^data\/[a-f0-9]{64}\.json$/.test(desc.url)||desc.url!==`data/${desc.sha256}.json`)throw Error('Invalid snapshot asset');
-   network++;const response=await fetch(desc.url,{cache:'force-cache'});if(!response.ok)throw Error('HTTP '+response.status);
+   network++;const response=await fetch(desc.url,{cache:failed.has(desc.url)?'reload':'force-cache'});if(!response.ok)throw Error('HTTP '+response.status);
    const bytes=await response.arrayBuffer();if(bytes.byteLength!==desc.bytes)throw Error('Incomplete snapshot asset');
    if(!crypto.subtle)throw Error('Open the secure website to load verified data');
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
    if(hash!==desc.sha256)throw Error('Snapshot checksum mismatch');
    return JSON.parse(new TextDecoder().decode(bytes));
-  })();pending.set(desc.url,task);task.catch(()=>pending.delete(desc.url));return task;
+  })();pending.set(desc.url,task);task.then(()=>failed.delete(desc.url),()=>{pending.delete(desc.url);failed.add(desc.url);});return task;
  }
  async function pool(entries,apply){let cursor=0;await Promise.all(Array.from({length:Math.min(4,entries.length)},async()=>{
   while(cursor<entries.length){const [symbol,desc]=entries[cursor++];if(done.has(desc.url))continue;
