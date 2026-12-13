@@ -77,7 +77,9 @@ jobs:
             python -m playwright install chromium
           fi
       - name: Browser verification of actual live payload
-        run: python tests/run_browser.py --live terminal.html
+        run: |
+          python tests/run_browser.py --live terminal.html
+          python tests/deferred_delivery_browser.py terminal.html
       - name: Upload actual terminal and source diagnostics for review
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,6 +87,7 @@ jobs:
           name: actual-terminal-source-verification
           path: |
             terminal.html
+            terminal.site/delivery.json
             terminal.sources.json
             public/source_verification.json
             public/news_verification.json

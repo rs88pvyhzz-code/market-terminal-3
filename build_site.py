@@ -234,6 +234,10 @@ def main():
     if a.verify:
         run('News provenance and coverage', ['verify_market_briefing.py', html], required=a.strict_news)
         record_verified_calculation_audit(html)
+    from deferred_site import publish
+    delivery = publish(Path(html), Path(html).with_suffix('.site'),
+                       ROOT / '.terminal_payloads' if a.verify else None)
+    print('Delivery:', delivery)
     print(f'\nBuilt {html}')
 
 

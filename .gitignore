@@ -7,3 +7,6 @@ terminal_demo.html
 public/
 
 .terminal_*.json
+
+# Generated lossless browser delivery
+*.site/

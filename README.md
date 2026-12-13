@@ -8,3 +8,8 @@ Static site built by GitHub Actions and published to GitHub Pages.
 - `seed_site.py` names the older Terminal 2 site that seeds empty caches. Set
   `MT_SEED_PAGES=none` in `.github/workflows/publish.yml` to retire it.
 - `docs/` holds release notes and old change logs.
+
+The build also produces `terminal.site/`, the smaller web delivery with on-demand
+research and historical data. Publish the whole directory. The original complete
+`terminal.html` remains the verification/offline snapshot. See
+[delivery behavior, size measurements and tests](docs/deferred-delivery.md).
