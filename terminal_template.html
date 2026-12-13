@@ -1304,7 +1304,7 @@ const chartTime=p=>p.t!=null?p.t:Date.parse(p.date+'T00:00:00Z');
 function chart(id,series,opt={}){
  const host=$(id);host.replaceChildren();const good=series.filter(s=>s.pts&&s.pts.length);
  if(!good.length){empty(id,'No historical data available for this selection.');return;}
- const W=Math.max(360,Math.min(1800,host.clientWidth||940)),H=opt.height||250,L=10,R=78,T=16,B=34, plotW=W-L-R,plotH=H-T-B;
+ const W=Math.max(360,Math.min(1800,host.clientWidth||Math.min(940,Math.max(360,innerWidth-32)))),H=opt.height||250,L=10,R=78,T=16,B=34, plotW=W-L-R,plotH=H-T-B;
  const all=good.flatMap(s=>s.pts);const dates=all.map(chartTime).filter(Number.isFinite);
  const xMin=Math.min(...dates),xMax=Math.max(...dates);const uniqueMax=xMax>xMin?xMax:xMin+86400000;
  let min=Math.min(...all.map(p=>p.v)),max=Math.max(...all.map(p=>p.v));
@@ -1334,7 +1334,7 @@ function chart(id,series,opt={}){
  const legend=el('div','chart-series-labels');for(const item of good){const label=el('span');const swatch=el('i');swatch.style.borderTop='3px '+(item.reference?'dashed':'solid')+' '+(item.color||AMBER);label.append(swatch,document.createTextNode(item.name||'Series'));legend.append(label);}if(!host.classList.contains('r25-financial-chart'))host.append(legend);host.append(s);const tooltip=el('div','tip');host.append(tooltip);
  const nearest=(pts,t)=>{let lo=0,hi=pts.length-1;while(lo<hi){let mid=(lo+hi)>>1;if(chartTime(pts[mid])<t)lo=mid+1;else hi=mid;}
  return lo>0&&Math.abs(chartTime(pts[lo-1])-t)<Math.abs(chartTime(pts[lo])-t)?pts[lo-1]:pts[lo];};
- overlay.addEventListener('pointermove',e=>{
+ const inspectPoint=e=>{
    let br=s.getBoundingClientRect(),mouse=(e.clientX-br.left)/br.width*W;
    let t=xMin+(Math.max(L,Math.min(W-R,mouse))-L)/plotW*(uniqueMax-xMin);
    let matches=good.map(g=>nearest(g.pts,t)),first=matches[0];if(!first)return;
@@ -1343,8 +1343,14 @@ function chart(id,series,opt={}){
    tooltip.replaceChildren();tooltip.append(el('div','mini',first.t?new Date(first.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'})+' UK':datefmt(first.date)));
    matches.forEach((p,i)=>{const li=el('div','',good[i].name+': '+(opt.format||((v)=>fmt(v,2)))(p.v));li.style.color=good[i].color;tooltip.append(li);});
    tooltip.style.display='block';let left=Math.min(Math.max(0,(fx/W)*host.clientWidth+12),Math.max(0,host.clientWidth-tooltip.offsetWidth-4));tooltip.style.left=left+'px';tooltip.style.top='35px';
- });
- overlay.addEventListener('pointerleave',()=>{vertical.style.display='none';circles.forEach(c=>c.style.display='none');tooltip.style.display='none';});
+ };
+ // Native finger panning must not rebuild tooltip DOM on every move.
+ const hidePoint=()=>{vertical.style.display='none';circles.forEach(c=>c.style.display='none');tooltip.style.display='none';};
+ overlay.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')inspectPoint(e);});
+ overlay.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')hidePoint();});
+ overlay.addEventListener('pointerup',e=>{if(e.pointerType==='touch')inspectPoint(e);});
+ overlay.addEventListener('pointercancel',hidePoint);
+ overlay.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hidePoint();});
 }
 function historicalFx(symbol,date){
  const pts=histMap.get(symbol)||[];let lo=0,hi=pts.length;
@@ -2800,7 +2806,7 @@ function activateWorkspace(key,options={}){
     if(tab){tab.setAttribute('aria-selected',String(name===key));tab.tabIndex=name===key?0:-1;}}
   const hash=key+(terminalSubViews[key]?':'+terminalSubSelection[key]:'');
   if(options.updateHash!==false && location.hash!=='#'+hash)history.replaceState(null,'','#'+hash);
-  if(options.scroll!==false)window.scrollTo(0,0);
+  if(options.scroll!==false)window.scrollTo({top:0,left:0,behavior:'instant'});
   // Draw SVG after the destination panel becomes visible. Hidden panels have zero width.
   requestAnimationFrame(()=>{paintWorkspace(key);});
 }
