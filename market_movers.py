@@ -68,7 +68,7 @@ def clean_symbol(value, suffix):
     s=s.upper().strip().replace('\u200b','').replace('–','-')
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,12}',s):return None
     if suffix:
-        s=s.rstrip('.')+suffix
+        s=s.rstrip('.').replace('.','-')+suffix   # BT.A -> BT-A.L (Yahoo's form for class shares); BP. -> BP.L
     else:
         s=s.replace('.','-')
     return s

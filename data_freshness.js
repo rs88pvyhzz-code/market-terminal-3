@@ -15,10 +15,13 @@
   function parseStamp(v){var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(v||''));return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):NaN;}
   // milliseconds -> UK wall-clock pieces (GMT in winter, BST in summer)
   function ukStamp(ms){
-    var p={};new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',weekday:'short',timeZoneName:'short'})
+    var p={};new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',weekday:'short'})
       .formatToParts(new Date(ms)).forEach(function(x){p[x.type]=x.value;});
     var hh=('0'+(+p.hour)).slice(-2),mm=('0'+(+p.month)).slice(-2),dd=('0'+(+p.day)).slice(-2);
-    return {date:(+p.day)+' '+MONTHS[+p.month-1],time:hh+':'+p.minute,zone:p.timeZoneName,wd:p.weekday,hour:+p.hour,ymd:p.year+'-'+mm+'-'+dd};
+    // Name the zone from the real offset: browsers disagree on the label (Safari gives "GMT+0").
+    var off=Math.round((Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)-Math.floor(ms/6e4)*6e4)/6e4);
+    var zone=off===0?'GMT':off===60?'BST':'UK';
+    return {date:(+p.day)+' '+MONTHS[+p.month-1],time:hh+':'+p.minute,zone:zone,wd:p.weekday,hour:+p.hour,ymd:p.year+'-'+mm+'-'+dd};
   }
   function ageText(min){
     if(!(min>=0))return '';
