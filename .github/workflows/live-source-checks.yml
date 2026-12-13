@@ -15,7 +15,9 @@ permissions:
 jobs:
   actual-terminal:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Complete actual-data browser matrix exceeded 45 minutes after its source
+    # build passed. Keep every check and allow it to finish.
+    timeout-minutes: 60
     env:
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
