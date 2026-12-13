@@ -57,7 +57,13 @@
   const run=()=>{status('Loading verified snapshot data…');return ensure(names).then(()=>{
    if(ticket===sequence){notice.hidden=true;return action();}
   }).catch(error=>{if(ticket===sequence)status('Data could not be loaded ('+error.message+'). The current view is retained. Retry or refresh the page.',run);});};return run();}
- activateWorkspace=function(key,options={}){const route=terminalResolveRoute(key);return gate(required(route.key),()=>baseActivate(key,options));};
+ activateWorkspace=function(key,options={}){const route=terminalResolveRoute(key),names=required(route.key),delayed=!ready(names);
+  return gate(names,()=>{const result=baseActivate(key,options);
+   // Legacy startup scrolls section hashes on its first animation frame. When
+   // data was deferred that frame ran while the destination was still hidden.
+   if(delayed&&!WORKSPACES.includes(key)&&document.getElementById(key))requestAnimationFrame(()=>{
+    if(activeWorkspace===route.key)document.getElementById(key)?.scrollIntoView({behavior:'instant',block:'start'});
+   });return result;});};
  // Search jumps call renderers immediately after navigation; wait before those
  // calls as well, so no model or chart is rendered from a partial record.
  const oldOpen=openConstituent;openConstituent=function(symbol){return gate(required('companies'),()=>oldOpen(symbol));};

@@ -10,10 +10,10 @@ current frontend, served over a local HTTP server:
 
 | Artifact | Bytes | Approximate MB |
 | --- | ---: | ---: |
-| Complete page | 55,497,844 | 55.50 |
-| Initial page | 10,743,483 | 10.74 |
-| Complete page, local gzip estimate | 7,415,221 | 7.42 |
-| Initial page, local gzip estimate | 1,621,861 | 1.62 |
+| Complete page | 55,498,292 | 55.50 |
+| Initial page | 10,743,931 | 10.74 |
+| Complete page, local gzip estimate | 7,415,334 | 7.42 |
+| Initial page, local gzip estimate | 1,621,969 | 1.62 |
 
 This is **80.6% less initial HTML**, or **78.1% less using the same local gzip
 compression**. Actual GitHub Pages transfer encoding and speed depend on the CDN
@@ -79,7 +79,7 @@ checksums, full-snapshot preservation and bounded generation retention.
 `tests/deferred_delivery_browser.py terminal.html` serves real asset files over
 HTTP. It checks zero initial deferred requests, complete restored histories and
 records, all ten tabs, six research views for Shell/Microsoft/HSBC, phone/iPad/
-desktop width, repeated-navigation reuse, navigation races, failed requests,
+desktop width, repeated-navigation reuse, navigation races, delayed section-hash scrolling, failed requests,
 checksum rejection and retry, with a fresh HTTP request after a failed cached response. It compares the initial Overview with the full
 snapshot. Synthetic runs remain explicitly labelled; actual-data runs do not
 replace any financial values with fixtures.

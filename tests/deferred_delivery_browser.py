@@ -47,6 +47,10 @@ with sync_playwright() as p:
   assert page.locator('#view-overview').is_visible(),'Late download reopened an old destination'
   # The complete historical series must be restored, not a shorter surrogate.
   assert page.evaluate('(symbols)=>MT_DATA.history.filter(r=>symbols.includes(r.symbol)).length',list(manifest['history']))==len(data['history'])
+  # A section hash must still reveal and scroll its destination after async load.
+  page.evaluate("location.hash='peer-panel'")
+  page.wait_for_function('document.querySelector("#tab-companies").getAttribute("aria-selected")==="true" && !document.querySelector("#research-view-3").hidden',timeout=120000)
+  page.wait_for_function('(()=>{const r=document.querySelector("#peer-panel").getBoundingClientRect();return r.height>0 && r.top<innerHeight-30 && r.bottom>0})()',timeout=30000)
   for tab in ['fx','companies','etfs','analytics','equities','bonds','economics','watchlist','quality','overview']:
    page.locator('#tab-'+tab).dispatch_event('click');page.wait_for_function('(tab)=>document.querySelector("#tab-"+tab).getAttribute("aria-selected")==="true"',arg=tab,timeout=120000)
    page.wait_for_timeout(200)
