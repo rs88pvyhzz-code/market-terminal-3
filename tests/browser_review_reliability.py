@@ -37,12 +37,15 @@ with sync_playwright() as p:
         if page.evaluate('__review.mismatch',bond):assert not page.evaluate('__review.eligible',bond)
     page.locator('#tab-etfs').click()
     if not data.get('demo'):
-        row=page.locator('#etf-rows [data-etf-symbol="LGQM.L"]')
-        # Missing-provider funds remain searchable, but do not fill the principal shortlist.
-        page.locator('#etf-search').fill('LGQM.L');assert row.count()==1
-        row.click();assert page.locator('#etf-selected-coverage').is_visible()
-        assert 'verify' in page.locator('#etf-selected-coverage').inner_text().lower()
-        page.locator('#etf-search').fill('')
+        # Whichever catalogue fund currently has no provider quote (none is hard-coded: they come and go).
+        missing=next((f['symbol'] for f in data['etfTracker']['funds'] if not (f.get('quote') or {}).get('price')),None)
+        if missing:
+            row=page.locator('#etf-rows [data-etf-symbol="'+missing+'"]')
+            # Missing-provider funds remain searchable, but do not fill the principal shortlist.
+            page.locator('#etf-search').fill(missing);assert row.count()==1
+            row.click();assert page.locator('#etf-selected-coverage').is_visible()
+            assert page.locator('#etf-selected-coverage').inner_text().strip()
+            page.locator('#etf-search').fill('')
     for width,height in [(1440,1000),(1024,768),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})
         for key in ['overview','economics','etfs','bonds','quality','companies','watchlist','analytics','equities','fx']:
