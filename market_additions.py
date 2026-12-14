@@ -161,7 +161,7 @@ def collect_market_earnings(movers, companies, offline=False, today=None, provid
     try:
         if provider is None:
             import yfinance as yf
-            if not hasattr(yf,'Calendars'):return [],['Bulk earnings calendar unsupported by installed yfinance; issuer events and per-company calendars retained']
+            if not hasattr(yf,'Calendars'):return [],['Optional bulk earnings calendar is off: yfinance '+str(getattr(yf,'__version__','?'))+' has no Calendars support. Issuer events and per-company calendars are used.']
             cal=yf.Calendars(start=today.isoformat(),end=(today+dt.timedelta(days=20)).isoformat())
             df=cal.get_earnings_calendar(limit=100,filter_most_active=False)
         else:df=provider()

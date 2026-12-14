@@ -1,6 +1,8 @@
 name: Compact layout visual checks
 on:
   pull_request:
+  push:
+    branches: [main]   # direct pushes to main were skipping these checks
   workflow_dispatch:
 permissions:
   contents: read

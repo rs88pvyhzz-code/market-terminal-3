@@ -25,7 +25,8 @@ _PAGES=f'https://{_REPO[0]}.github.io/{_REPO[1]}/'
 PUBLIC_LATEST = _PAGES+'us_treasury_latest.json'
 PUBLIC_HISTORY = _PAGES+'us_treasury_history_cache.json'
 BASE = 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/fip_rates_prices'
-BACKUP_API = 'https://api.transparency.treasury.gov/services/api/fiscal_service/v1/accounting/od/fip_rates_prices'
+# The former backup host (api.transparency.treasury.gov) no longer resolves, so it is not tried.
+API_BASES = (BASE,)
 TODAY_PAGE = 'https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail'
 FIELDS = 'data_date,cusip,security_type,rate_amt,maturity_dt,buy_amt,sell_amt,end_of_day_amt'
 
@@ -222,25 +223,28 @@ def prior_file(path,url):
 
 def collect(core,opts):
     warnings=[];used_cache=0;today=dt.datetime.now(dt.timezone.utc).date();result=None
+    api_errors=[]   # FiscalData failures are reported once, below, and only if nothing better succeeded
     if not opts.offline:
         # Fast path: find the latest quote date with a tiny query, then fetch only that day.
         # The single large sorted query used to time out on the build runner.
-        for i,base in enumerate((BASE,BACKUP_API)):
+        for i,base in enumerate(API_BASES):
             try:
                 head=json.loads(api_get(base+'?'+urllib.parse.urlencode({'sort':'-data_date','page[size]':'1','fields':'data_date'})))
                 latest=head['data'][0]['data_date']
                 q=urllib.parse.urlencode({'filter':'data_date:eq:'+latest,'page[size]':'2000','fields':FIELDS})
                 rows=json.loads(api_get(base+'?'+q)).get('data')
                 result=accept_rows(rows,today);break
-            except Exception as e:warnings.append('US Treasury FiscalData day query '+str(i+1)+': '+str(e)[:105])
+            except Exception as e:api_errors.append(str(e)[:105])
     if not opts.offline and result is None:
-        for i,base in enumerate((BASE,BACKUP_API)):
+        for i,base in enumerate(API_BASES):
             query=urllib.parse.urlencode({'sort':'-data_date','page[size]':'1500','fields':FIELDS})
             url=base+'?'+query
             try:
                 raw,cached,msg=core.get_bytes(url,'us_fedinvest_api_'+str(i),False,opts.cache_hours)
                 result=parse_json(raw,today);used_cache+=int(cached);break
-            except Exception as e:warnings.append('US Treasury FiscalData '+str(i+1)+': '+str(e)[:105])
+            except Exception as e:api_errors.append(str(e)[:105])
+        if result is None and api_errors:
+            warnings.append('US Treasury FiscalData API unavailable ('+api_errors[0]+'); using TreasuryDirect instead')
         if result is None:
             try:
                 raw,cached,msg=core.get_bytes(TODAY_PAGE,'us_fedinvest_today_html',False,opts.cache_hours)
