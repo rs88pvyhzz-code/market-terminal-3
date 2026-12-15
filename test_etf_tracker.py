@@ -12,7 +12,7 @@ class CatalogTests(unittest.TestCase):
     def test_catalog(self):
         rows,warnings=etf_tracker.read_catalog(ROOT/'etf_catalog.csv')
         self.assertFalse(warnings)
-        self.assertEqual(len(rows),128)
+        self.assertEqual(len(rows),122)
         self.assertGreaterEqual(len(set(x['market'] for x in rows)),45)
         self.assertEqual(len(rows),len(set(x['symbol'] for x in rows)))
         records={x['symbol']:x for x in rows}
@@ -20,12 +20,12 @@ class CatalogTests(unittest.TestCase):
         self.assertNotIn('CFR.L', (ROOT/'verify_snapshot.py').read_text())
         # Retired at the owner's request, 14 Dec 2026: no reliable provider quote. Removed from the catalogue,
         # the consolidation evidence and the supplementary audit rows so they cannot reappear in any of them.
-        for symbol in ('LGQM.L', 'ALAU.PA', 'TNOG.L'):
+        for symbol in ('LGQM.L', 'ALAU.PA', 'TNOG.L', 'JPNL.L', 'MEUG.L', 'ASIL.L', 'CLIM.L', 'ANRJ.L', 'CNAL.L'):
             self.assertNotIn(symbol, records)
             self.assertNotIn(symbol, (ROOT/'verify_snapshot.py').read_text())
         import etf_consolidation
         self.assertNotIn('CFR.L', {r['symbol'] for r in etf_consolidation.facts()})
-        self.assertFalse({'LGQM.L', 'ALAU.PA', 'TNOG.L'} & {r['symbol'] for r in etf_consolidation.facts()})
+        self.assertFalse({'LGQM.L', 'ALAU.PA', 'TNOG.L', 'JPNL.L', 'MEUG.L', 'ASIL.L', 'CLIM.L', 'ANRJ.L', 'CNAL.L'} & {r['symbol'] for r in etf_consolidation.facts()})
         self.assertEqual(records['EMXC.L']['replication'],'Synthetic swap')
         self.assertEqual(records['SPOL.L']['replication'],'Physical full')
         self.assertEqual(records['FRIN.L']['market'],'India')
@@ -138,8 +138,8 @@ class CatalogTests(unittest.TestCase):
                 return (None,[],None,'not available')
         opts=types.SimpleNamespace(workers=3,years=5)
         payload,warnings,cached=etf_tracker.collect(Core(),opts,ROOT/'etf_catalog.csv',[],[],[],[])
-        self.assertEqual(payload["coverage"]["catalogued"],128)
-        self.assertEqual(payload['coverage']['unavailable'],128)
+        self.assertEqual(payload["coverage"]["catalogued"],122)
+        self.assertEqual(payload['coverage']["unavailable"],122)
         self.assertTrue(warnings)
         self.assertEqual(cached,0)
 
