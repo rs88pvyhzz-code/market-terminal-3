@@ -63,7 +63,7 @@ INSTRUMENTS = [
  ('Equities','FTSEMIB.MI','FTSE MIB','index'),('Equities','^IBEX','IBEX 35','index'),
  ('Equities','^SSMI','Swiss Market Index','index'),('Equities','^N225','Nikkei 225','index'),
 ('Equities','^HSI','Hang Seng','index'),
- ('Equities','000300.SS','CSI 300','index'),('Equities','^KS11','KOSPI','index'),
+ ('Equities','^KS11','KOSPI','index'),
  ('Equities','^AXJO','ASX 200','index'),('Equities','^NSEI','Nifty 50','index'),
  ('Equities','^BVSP','Brazil Bovespa','index'),('Equities','^MXX','Mexico IPC','index'),
  ('Equities','^GSPTSE','S&P/TSX Composite','index'),('Equities','^TWII','Taiwan Weighted','index'),
