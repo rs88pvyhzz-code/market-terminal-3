@@ -223,6 +223,8 @@ def collect(core, opts, path, main_quotes, main_history, watch_quotes, watch_his
     todo = [f for f in funds if f['symbol'] not in existing]
     options = copy.copy(opts)
     options.years = min(10, max(1, opts.years))
+    options.patient = True          # Yahoo returns thin or empty responses for some funds from time to time
+    options.cache_prefix = 'yfetf'  # saved between runs (publish.yml) so a failed download falls back to the last good copy
     results = {}
 
     def one(fund):
@@ -238,6 +240,7 @@ def collect(core, opts, path, main_quotes, main_history, watch_quotes, watch_his
                 results[sym] = (None, [], None, str(exc))
 
     history, cached, failed = [], 0, 0
+    from_saved_copy = []
     for fund in funds:
         sym = fund['symbol']
         if sym in existing:
@@ -250,6 +253,8 @@ def collect(core, opts, path, main_quotes, main_history, watch_quotes, watch_his
                     warnings.append('ETF ' + sym + ': ' + str(error)[:115])
             if quote:
                 cached += int(bool(quote.get('cached')))
+                if 'stale cache' in str(detail or ''):
+                    from_saved_copy.append(sym)
         points = compact_history(raw)
         # Never combine a current quote with an older chart end without saying
         # which date and basis the return uses.
@@ -258,6 +263,9 @@ def collect(core, opts, path, main_quotes, main_history, watch_quotes, watch_his
         attach(fund, quote, points, quote_as_history=used_quote)
         if points:
             history.append({'symbol': sym, 'points': points})
+    if from_saved_copy:
+        warnings.append('ETF: ' + str(len(from_saved_copy)) + ' fund(s) shown from the last saved copy after a failed download (dates are the original quote dates): '
+                        + ', '.join(from_saved_copy[:8]) + (' ...' if len(from_saved_copy) > 8 else ''))
     quoted = sum(f['quoteStatus'] == 'Quoted' for f in funds)
     return ({'funds': funds, 'history': history,
              'coverage': {'catalogued': len(funds), 'quoted': quoted,

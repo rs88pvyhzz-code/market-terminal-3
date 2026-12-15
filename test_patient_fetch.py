@@ -63,5 +63,60 @@ class Patient(unittest.TestCase):
         self.assertEqual(self.calls, 5)
 
 
+GOOD = b'{"chart":{"result":[{"indicators":{"quote":[{"close":[1.0,2.0,3.0]}]}}]}}'
+THIN = b'{"chart":{"result":[{"indicators":{"quote":[{"close":[null,1.0]}]}}]}}'
+
+
+class Validated(Patient):
+    def setUp(self):
+        super().setUp(); self.left = list(bt._PATIENT_LEFT); bt._PATIENT_LEFT[0] = 240.0
+    def tearDown(self):
+        bt._PATIENT_LEFT[:] = self.left; super().tearDown()
+
+    def test_chart_validator(self):
+        self.assertTrue(bt._chart_has_closes(GOOD))
+        self.assertFalse(bt._chart_has_closes(THIN))
+        self.assertFalse(bt._chart_has_closes(b'not json'))
+        self.assertFalse(bt._chart_has_closes(b'{"chart":{"result":null}}'))
+
+    def test_thin_then_good_is_retried_and_saved(self):
+        self.script([THIN, THIN, GOOD])
+        raw, cached, msg = bt.get_bytes('http://x/a', 'a', patient=True, validate=bt._chart_has_closes, invalid_message='thin')
+        self.assertEqual((raw, msg, self.calls), (GOOD, 'downloaded', 3))
+        self.assertEqual((bt.CACHE / 'a.bin').read_bytes(), GOOD)
+
+    def test_thin_never_overwrites_good_copy_and_stale_is_served(self):
+        f = bt.CACHE / 'a.bin'; f.write_bytes(GOOD)
+        import os; os.utime(f, (1, 1))   # old, so a download is attempted
+        self.script([THIN])
+        raw, cached, msg = bt.get_bytes('http://x/a', 'a', patient=True, validate=bt._chart_has_closes, invalid_message='thin')
+        self.assertEqual((raw, cached), (GOOD, True)); self.assertIn('stale cache', msg)
+        self.assertEqual(f.read_bytes(), GOOD)
+
+    def test_thin_saved_copy_is_never_served(self):
+        f = bt.CACHE / 'a.bin'; f.write_bytes(THIN)
+        self.script([THIN])
+        with self.assertRaises(RuntimeError) as c:
+            bt.get_bytes('http://x/a', 'a', patient=True, validate=bt._chart_has_closes, invalid_message='thin')
+        self.assertEqual(str(c.exception), 'thin')
+
+    def test_fresh_but_thin_cache_is_refetched(self):
+        (bt.CACHE / 'a.bin').write_bytes(THIN)
+        self.script([GOOD])
+        raw, cached, msg = bt.get_bytes('http://x/a', 'a', validate=bt._chart_has_closes)
+        self.assertEqual((raw, msg), (GOOD, 'downloaded'))
+
+    def test_patience_budget_stops_retries(self):
+        bt._PATIENT_LEFT[0] = 3.0
+        self.script([err(503)])
+        with self.assertRaises(RuntimeError): bt.get_bytes('http://x/a', 'a', patient=True)
+        self.assertEqual(self.calls, 2)   # first wait (2 s) allowed, second (4 s) exceeds the budget
+
+    def test_etf_options_are_patient_with_own_cache(self):
+        import etf_tracker, inspect
+        src = inspect.getsource(etf_tracker.collect)
+        self.assertIn('options.patient = True', src); self.assertIn("options.cache_prefix = 'yfetf'", src)
+
+
 if __name__ == '__main__':
     unittest.main()

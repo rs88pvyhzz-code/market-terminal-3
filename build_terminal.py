@@ -132,29 +132,48 @@ def _retryable(exc):
     code=getattr(exc,'code',None)
     return code is None or code in (408,425,429) or code>=500
 
-def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True, patient=False):
+_PATIENT_LEFT=[240.0]          # seconds of waiting any run may spend on patient retries, summed over all threads
+_PATIENT_LOCK=threading.Lock()
+
+def _spend_patience(seconds):
+    with _PATIENT_LOCK:
+        if _PATIENT_LEFT[0]<seconds:return False
+        _PATIENT_LEFT[0]-=seconds;return True
+
+def get_bytes(url, key, offline=False, max_age_hours=4, stale_ok=True, patient=False, validate=None, invalid_message='Response failed validation'):
+    """Download with a saved copy as the last resort.
+
+    validate(bytes)->bool: a response that fails it is treated as a failed attempt, is never saved over a good copy,
+    and a saved copy that fails it is never served. patient: 5 tries 2/4/8/12 s apart for errors that can clear
+    (no HTTP status, 408/425/429, 5xx) and for invalid responses, within a per-run waiting budget."""
     CACHE.mkdir(exist_ok=True)
     file=CACHE / (key + '.bin')
+    usable=lambda data: validate is None or validate(data)
     if file.exists() and (offline or time.time()-file.stat().st_mtime < max_age_hours*3600):
-        return file.read_bytes(), True, 'cached'
+        data=file.read_bytes()
+        if offline or usable(data): return data, True, 'cached'
     if offline:
         if file.exists(): return file.read_bytes(), True, 'cached (offline)'
         raise RuntimeError('Not present in offline cache')
     last_error=None
-    # patient: a source that returns brief 5xx errors (the ECB does) gets 5 tries, 2/4/8/12 s apart, and only for errors that can clear.
     waits=[2,4,8,12] if patient else [0.6,1.2]
     for n in range(len(waits)+1):
         try:
             req=urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=25) as r: b=r.read()
             if len(b)<10: raise RuntimeError('Suspiciously short response')
+            if not usable(b): raise RuntimeError(invalid_message)
             file.write_bytes(b)
             return b, False, 'downloaded'
         except Exception as exc:
             last_error=exc
-            if patient and not _retryable(exc): break
-            if n<len(waits): time.sleep(waits[n])
-    if stale_ok and file.exists(): return file.read_bytes(), True, 'stale cache after fetch failed: '+str(last_error)
+            if patient and not _retryable(exc) and str(exc)!=invalid_message: break
+            if n<len(waits):
+                if patient and not _spend_patience(waits[n]): break
+                time.sleep(waits[n])
+    if stale_ok and file.exists():
+        data=file.read_bytes()
+        if usable(data): return data, True, 'stale cache after fetch failed: '+str(last_error)
     raise RuntimeError(str(last_error))
 
 CNBC_UK10Y='https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?'+urllib.parse.urlencode(
@@ -235,6 +254,15 @@ def is_market_close_quote(symbol, quote_time, timezone, meta):
     return False,'unverified'
 
 
+def _chart_has_closes(b):
+    """A Yahoo chart response worth keeping: at least two positive daily closes."""
+    try:
+        res=json.loads(b.decode('utf-8'))['chart']['result'][0]
+        closes=res['indicators']['quote'][0].get('close') or []
+        return sum(1 for v in closes if v is not None and safe_float(v) is not None and safe_float(v)>0)>=2
+    except Exception:
+        return False
+
 def fetch_quote(info, opts):
     group, symbol, name, kind=info
     start=dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=int(opts.years*365.25)+16)
@@ -243,7 +271,8 @@ def fetch_quote(info, opts):
     url='https://query1.finance.yahoo.com/v8/finance/chart/'+urllib.parse.quote(symbol,safe='')+'?'+query
     try:
         if not opts.offline: time.sleep(0.12)  # avoid bursty parallel requests
-        b,cached,info_msg=get_bytes(url, 'yf_'+urllib.parse.quote(symbol,safe='').replace('%','_')+'_y'+str(opts.years),opts.offline,opts.cache_hours)
+        b,cached,info_msg=get_bytes(url, getattr(opts,'cache_prefix','yf')+'_'+urllib.parse.quote(symbol,safe='').replace('%','_')+'_y'+str(opts.years),opts.offline,opts.cache_hours,
+                                    patient=bool(getattr(opts,'patient',False)),validate=_chart_has_closes,invalid_message='Under two historical closes')
         res=json.loads(b.decode('utf-8'))['chart']['result'][0]
         m=res['meta']; tz=m.get('exchangeTimezoneName','UTC')
         closes=res['indicators']['quote'][0].get('close',[])
