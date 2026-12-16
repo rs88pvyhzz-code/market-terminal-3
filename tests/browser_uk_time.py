@@ -31,7 +31,8 @@ def run(playwright, summer):
     page = browser.new_page(viewport={'width': 1300, 'height': 1600})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.route('http://localhost:8765/**', lambda route: route.fulfill(body=html, content_type='text/html'))
+    # Auxiliary JSON must not receive another copy of the full HTML snapshot.
+    page.route('http://localhost:8765/**', lambda route: route.fulfill(body=html, content_type='text/html') if route.request.resource_type=='document' else route.abort())
     if summer:
         page.clock.install(time='2026-07-01T12:00:00Z')
     page.goto('http://localhost:8765/', wait_until='domcontentloaded', timeout=120000)

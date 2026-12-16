@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from deferred_site import publish,extract
 from playwright.sync_api import sync_playwright
-audit_time=int(time.time()*1000)
+audit_time=int(time.time())
 def briefing_text(page):
  # Wait for scheduled layout/source-date painting, keeping every displayed fact
  # in the comparison. Fast CI can observe aria-selected before the next frame.

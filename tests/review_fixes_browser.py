@@ -18,7 +18,7 @@ with sync_playwright() as p:
  if engine=='chromium':options.update(executable_path=os.getenv('CHROMIUM_EXECUTABLE','/usr/bin/chromium'),args=['--no-sandbox'])
  elif os.getenv('WEBKIT_AUDIT_EXECUTABLE'):options['executable_path']=os.environ['WEBKIT_AUDIT_EXECUTABLE']
  browser=getattr(p,engine).launch(**options)
- errors=[];version={'generatedAt':data['generatedAt'],'generation':manifest['generation']};now=int(time.time()*1000)
+ errors=[];version={'generatedAt':data['generatedAt'],'generation':manifest['generation']};now=int(time.time())
  def prepare(page):
   page.clock.set_fixed_time(now);page.on('pageerror',lambda e:errors.append(str(e)))
   page.route('**/version.json*',lambda r:r.fulfill(json=version))
@@ -115,6 +115,8 @@ with sync_playwright() as p:
   page.set_viewport_size({'width':width,'height':844});page.wait_for_timeout(500)
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),width
   table=page.locator('#etf-tracker-panel .etf-table')
+  page.wait_for_function("(()=>{const t=document.querySelector('#etf-tracker-panel .etf-table'),count=[...t.tHead.rows[0].cells].filter(c=>getComputedStyle(c).display!=='none').length;return [...t.querySelectorAll('.etf-geo-group th')].every(c=>c.colSpan===count)})()")
+  assert table.evaluate('t=>t.parentElement.scrollWidth<=t.parentElement.clientWidth+1'),width
   result=table.evaluate('''t=>{const head=[...t.tHead.rows[0].cells].filter(c=>getComputedStyle(c).display!=='none');
    const row=[...t.tBodies[0].rows].find(r=>r.dataset.etfSymbol&&r.getClientRects().length);
    const cells=[...row.cells].filter(c=>getComputedStyle(c).display!=='none');
@@ -125,16 +127,17 @@ with sync_playwright() as p:
   assert all(n['wrap']=='nowrap' and n['fits'] for n in result['numbers']),(width,result)
   if width<=414:
    assert table.evaluate('''t=>{const c=[...t.tBodies[0].querySelector('tr[data-etf-symbol]').cells].find(c=>getComputedStyle(c).display!=='none'&&c.cellIndex===5);if(!c)return true;const old=c.textContent;c.textContent='-12.34%';const fits=c.scrollWidth<=c.clientWidth+1;c.textContent=old;return fits;}'''),width
-  if width in [390,1024]:page.screenshot(path=f'/tmp/compact-three-fixes-{width}.png')
+  if width in [390,1024]:
+   table.scroll_into_view_if_needed();page.screenshot(path=f'/tmp/compact-three-fixes-{width}.png')
  print('PASS numeric readability and header alignment, 320–1440px',flush=True)
  # Real updates remain visible in page flow, clear of the main controls.
  version['generation']='0'*64 if manifest['generation']!='0'*64 else '1'*64
- page.clock.set_fixed_time(now+61001);page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+ page.clock.set_fixed_time(now+61);page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
  page.locator('#update-banner').wait_for(state='visible',timeout=15000)
  page.evaluate('scrollTo({top:0,behavior:"instant"})');page.wait_for_timeout(100)
  assert page.locator('#update-banner').evaluate('(e)=>getComputedStyle(e).position')=='static'
  assert page.evaluate('document.querySelector("#update-banner").getBoundingClientRect().bottom<=document.querySelector("#commandbar").getBoundingClientRect().top+1')
- version['generation']=manifest['generation'];page.clock.set_fixed_time(now+122002);page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+ version['generation']=manifest['generation'];page.clock.set_fixed_time(now+122);page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
  page.locator('#update-banner').wait_for(state='detached',timeout=15000)
  assert not errors,errors
  print('PASS honest same/new snapshot alerts and unobstructed controls',flush=True)

@@ -401,13 +401,16 @@ document.addEventListener('DOMContentLoaded',()=>{try{markPulseSessions()}catch(
 setInterval(()=>{try{markPulseSessions()}catch(e){}},60000);
 
 // ETF Trackers: catalogue counts belong in Data Quality; tidy duplicated or hedged labels.
+function syncEtfColumns(){
+  const table=$L('etf-tracker-panel')?.querySelector('.etf-table');
+  if(!table?.getClientRects().length)return;
+  const count=[...table.tHead.rows[0].cells].filter(c=>getComputedStyle(c).display!=='none').length;
+  for(const cell of table.querySelectorAll('tr.etf-geo-group > th'))if(cell.colSpan!==count)cell.colSpan=count;
+}
+window.addEventListener('resize',()=>requestAnimationFrame(syncEtfColumns),{passive:true});
 function tidyEtf(){
   const panel=$L('etf-tracker-panel');if(!panel)return;
-  const table=panel.querySelector('.etf-table');
-  if(table?.getClientRects().length){
-    const count=[...table.tHead.rows[0].cells].filter(c=>getComputedStyle(c).display!=='none').length;
-    for(const cell of table.querySelectorAll('tr.etf-geo-group > th'))if(cell.colSpan!==count)cell.colSpan=count;
-  }
+  syncEtfColumns();
   const stats=$L('etf-stats'),quality=$L('mt-other-audits')||$L('view-quality');
   if(stats&&quality&&!quality.contains(stats)){
     const box=$L('layout-etf-coverage')||document.createElement('section');

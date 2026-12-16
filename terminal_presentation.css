@@ -911,12 +911,18 @@ details.period-dates .time-box{margin-top:7px}
 }
 @media(max-width:600px){
  #workspace-stage #etf-tracker-panel .etf-table :is(th,td):first-child{width:29%!important}
- #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(6),
- #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(8),
- #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(9),
- #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(10){width:16%!important;text-align:right!important;font-size:11px!important;padding:7px 2px!important}
- #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(11){width:7%!important;text-align:center!important;font-size:10px!important;padding:7px 0!important;letter-spacing:0!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(6),
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(8),
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(9),
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(10){width:16%!important;text-align:right!important;font-size:11px!important;padding:7px 2px!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(11){width:7%!important;text-align:center!important;font-size:10px!important;padding:7px 0!important;letter-spacing:0!important}
 }
 @media(max-width:370px){
- #workspace-stage #etf-tracker-panel .etf-table{min-width:360px!important}
+ #workspace-stage #etf-tracker-panel .etf-table{min-width:0!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(n+6):nth-child(-n+10){font-size:10px!important;padding:7px 1px!important}
+}
+
+@media(min-width:601px) and (max-width:1100px){
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(2){width:7%!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n+6):nth-child(-n+10){width:10.4%!important;text-align:right!important;font-size:11px!important;padding:7px 2px!important}
 }

@@ -110,3 +110,8 @@ for older manifests. A genuine update appears in document flow above navigation.
 selected-company loading, model/table parity with the complete snapshot,
 long-history benchmark restoration, selection races and retry, and refresh alerts.
 Synthetic and unchanged published-data builds are tested separately.
+
+On the verified 15 December production payload, the initial Shell research visit
+loads 13 assets (2,423,593 uncompressed bytes), rather than all 307 company and
+market-history assets (43,044,074 bytes). These are local HTTP measurements, not
+a claim about CDN compression, live collection or physical-device speed.
