@@ -27,8 +27,10 @@ financial-source downloads or physical-device timing.
   panels during initial setup.
 - Recent market observations remain embedded. Full market histories load before
   Markets, Equities or Analytics opens.
-- Complete company records, evidence and histories load before Company Research
-  or My Watchlist opens. The existing default Shell record remains complete in
+- Company Research loads the selected company and selected peers; My Watchlist
+  loads its selected company. Each receives complete records, evidence and
+  histories, with the required FX and benchmark series. Selecting another company
+  loads that company before replacing the current view. The existing default Shell record remains complete in
   the bootstrap so legacy model setup cannot start from missing inputs.
 - ETF catalogue and metadata remain embedded. Complete ETF histories and market
   FX histories load before ETF tables, returns or comparisons are shown.
@@ -92,3 +94,24 @@ The legacy live-research browser harness now serves HTML only for document
 requests and permits 120 seconds to load the large offline snapshot. JSON
 requests no longer receive a duplicate 55 MB HTML response; financial and
 research assertions are unchanged.
+
+
+## Follow-up reliability fixes
+
+The mobile ETF regional headings span only the visible columns. Numeric columns
+stay on one line, and the sticky heading uses matching cell geometry. The full
+catalogue, return periods and comparison controls are retained.
+
+The publication manifest carries the root snapshot timestamp and generation ID.
+Refresh prompts compare that identity first, with timestamp precision respected
+for older manifests. A genuine update appears in document flow above navigation.
+
+`tests/review_fixes_browser.py` verifies phone/tablet/desktop table alignment,
+selected-company loading, model/table parity with the complete snapshot,
+long-history benchmark restoration, selection races and retry, and refresh alerts.
+Synthetic and unchanged published-data builds are tested separately.
+
+On the verified 15 December production payload, the initial Shell research visit
+loads 13 assets (2,423,593 uncompressed bytes), rather than all 307 company and
+market-history assets (43,044,074 bytes). These are local HTTP measurements, not
+a claim about CDN compression, live collection or physical-device speed.

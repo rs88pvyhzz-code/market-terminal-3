@@ -1,5 +1,5 @@
 """Original-ETF restoration: actual supplied payload, no financial fixtures."""
-import base64,json,math,os,re,sys,urllib.request,hashlib,datetime
+import base64,json,math,os,re,sys,urllib.request,hashlib,datetime,subprocess
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
@@ -138,11 +138,10 @@ with sync_playwright() as p:
         if not original_path.exists():
             # The former Terminal 1 Pages URL now returns 404. Compare to this
             # repository's last published Terminal 3 page, not a deleted site.
-            owner,project=os.environ.get('GITHUB_REPOSITORY','rs88pvyhzz-code/market-terminal-3').split('/',1)
-            baseline=f'https://{owner}.github.io/{project}/'
-            original_path.write_bytes(urllib.request.urlopen(baseline,timeout=60).read())
-        original=original_path.read_text();om=re.search(r'window\.MT_DATA\s*=\s*',original);od=json.JSONDecoder().raw_decode(original[om.end():])[0];assert not od.get('demo')
-        reference=browser.new_page(viewport={'width':1024,'height':768});reference.route('http://localhost:8766/**',lambda r:r.fulfill(body=original,content_type='text/html'));reference.goto('http://localhost:8766/',wait_until='domcontentloaded',timeout=120000);reference.locator('#tab-etfs').click();reference.wait_for_timeout(100)
+            subprocess.run([sys.executable,str(Path(__file__).with_name('fetch_published_snapshot.py')),str(original_path)],
+                           check=True,env={**os.environ,'SNAPSHOT_REPOSITORY':os.environ.get('GITHUB_REPOSITORY','rs88pvyhzz-code/market-terminal-3')})
+        original=original_path.read_text();om=re.search(r'window\.MT_DATA\s*=\s*',original);od=json.JSONDecoder().raw_decode(original[om.end():])[0];assert not od.get('demo') and not od.get('_deferred'),'Visual baseline must be the complete verified snapshot'
+        reference=browser.new_page(viewport={'width':1024,'height':768});reference.route('http://localhost:8766/**',lambda r:r.fulfill(body=original,content_type='text/html') if r.request.resource_type=='document' else r.abort());reference.goto('http://localhost:8766/',wait_until='domcontentloaded',timeout=120000);reference.locator('#tab-etfs').click();reference.wait_for_timeout(100)
         assert set(page.locator('#etf-tracker-panel details > summary').all_text_contents()).issubset(set(reference.locator('#etf-tracker-panel details > summary').all_text_contents()))
         page.set_viewport_size({'width':1024,'height':768});choose(reference,'VUAG.L');choose(page,'VUAG.L');(reference.locator('#etf-clear-comparisons').click() if reference.locator('#etf-clear-comparisons').is_visible() else None);reference.locator('#etf-search').blur();page.locator('#etf-search').blur()
         # Comparisons were retired in the current layout; only the legacy reference needs clearing.

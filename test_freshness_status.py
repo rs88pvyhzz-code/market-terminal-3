@@ -31,6 +31,14 @@ HARNESS = textwrap.dedent("""
     out.sunday = F.pageState(at('2026-12-06 08:00 UTC'), at('2026-12-06 12:00 UTC'));        // weekend
     out.newer = [F.isNewer('2026-12-08 11:32 UTC', '2026-12-08 11:47 UTC'), F.isNewer('2026-12-08 11:32 UTC', '2026-12-08 11:32 UTC'),
                  F.isNewer('2026-12-08 11:32 UTC', '2026-12-08 11:10 UTC'), F.isNewer('No data', '2026-12-08 11:47 UTC'), F.isNewer('2026-12-08 11:32 UTC', null)];
+    const current={generatedAt:'2026-12-15 16:52 UTC',_deferred:{generation:'current'}};
+    out.precision=[F.isNewer(current.generatedAt,'2026-12-15T16:52:16.643161+00:00'),
+      F.isNewer('2026-12-15T16:52:05Z','2026-12-15T16:52:16Z')];
+    out.snapshots=[F.isNewerSnapshot(current,{generatedAt:'2026-12-15T16:52:16Z',generation:'current'}),
+      F.isNewerSnapshot(current,{generatedAt:'2026-12-15 16:52 UTC',generation:'new'}),
+      F.isNewerSnapshot(current,{generatedAt:'2026-12-15 16:51 UTC',generation:'old'}),
+      F.isNewerSnapshot(current,{generatedAt:'2026-12-15 16:53 UTC'}),
+      F.isNewerSnapshot(current,{generatedAt:'2026-12-15T16:52:16Z'})];
     out.sweep = [F.ukSweepText('Built 2026-12-08 14:41 UTC · not a guarantee'), F.ukSweepText('Built 2026-07-01 11:32 UTC'),
                  F.ukSweepText('As of (UTC)'), F.ukSweepText('last quote 5 Nov 2026, 16:30 UTC'), F.ukSweepText('no zone here 2026-07-01 11:32'),
                  F.ukSweepText('Quote 2026-07-01 23:30 UTC')];
@@ -61,6 +69,12 @@ class FreshStatus(unittest.TestCase):
 
     def test_iso_form_rolls_the_date_over_in_summer(self):
         self.assertEqual(self.o['iso'], ['2026-07-02 00:30', '2026-12-08 14:41', '2026-12-08 14:41'])
+
+    def test_timestamp_precision_does_not_invent_an_update(self):
+        self.assertEqual(self.o['precision'], [False, True])
+
+    def test_generation_and_legacy_update_detection(self):
+        self.assertEqual(self.o['snapshots'], [False, True, False, True, False])
 
     def test_age_wording(self):
         self.assertEqual(self.o['ages'], ['just now', '14 min ago', '2 h 5 min ago', '1 h ago', '2 days ago'])

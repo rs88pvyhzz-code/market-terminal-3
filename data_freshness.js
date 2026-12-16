@@ -77,7 +77,22 @@
     return {level:level,behind:behind,text:text};
   }
   // Is the published page newer than the one on screen?
-  function isNewer(currentStamp,publishedStamp){var a=parseStamp(currentStamp),b=parseStamp(publishedStamp);return !isNaN(a)&&!isNaN(b)&&b>a;}
+  function isNewer(currentStamp,publishedStamp){
+    var a=parseStamp(currentStamp),b=parseStamp(publishedStamp);if(isNaN(a)||isNaN(b))return false;
+    // Compare only the precision actually recorded by both timestamps.
+    var seconds=/\d{2}:\d{2}:\d{2}/;
+    return seconds.test(String(currentStamp))&&seconds.test(String(publishedStamp))?b>a:Math.floor(b/60000)>Math.floor(a/60000);
+  }
+  function isNewerSnapshot(current,version){
+    if(!current||!version)return false;
+    var generation=current._deferred&&current._deferred.generation;
+    if(generation&&version.generation){
+      if(generation===version.generation)return false;
+      var a=parseStamp(current.generatedAt),b=parseStamp(version.generatedAt);
+      return !isNaN(a)&&!isNaN(b)&&b>=a;
+    }
+    return isNewer(current.generatedAt,version.generatedAt);
+  }
   // "2026-11-30 21:41 UTC" or "30 Nov 2026, 21:41 UTC" -> "30 Nov, 21:41" (+ " GMT"/" BST" if withZone) in UK time.
   // Only text that says UTC is converted.
   function ukFromUtcText(t,withZone){
@@ -94,7 +109,7 @@
   }
   // Everything else that says UTC on the page: timestamps get UK time and a zone name, "(UTC)" headings say "(UK time)".
   function ukSweepText(t){return ukFromUtcText(t,true).replace(/\(UTC\)/g,'(UK time)');}
-  var api={parseStamp:parseStamp,ukStamp:ukStamp,ageText:ageText,pageState:pageState,summarise:summarise,isNewer:isNewer,ukFromUtcText:ukFromUtcText,ukIsoFromUtcText:ukIsoFromUtcText,ukSweepText:ukSweepText,TZ:TZ};
+  var api={parseStamp:parseStamp,ukStamp:ukStamp,ageText:ageText,pageState:pageState,summarise:summarise,isNewer:isNewer,isNewerSnapshot:isNewerSnapshot,ukFromUtcText:ukFromUtcText,ukIsoFromUtcText:ukIsoFromUtcText,ukSweepText:ukSweepText,TZ:TZ};
   if(typeof window!=='undefined')window.MT_FRESH=api;
   var D=window.MT_DATA;if(!D)return;
   var now=day(new Date().toISOString());
@@ -155,7 +170,8 @@
       banner.addEventListener('click',function(){
         try{var url=new URL(location.href);url.searchParams.set('v',String(Date.now()));location.replace(url.toString());}catch(e){location.reload();}
       });
-      document.body.appendChild(banner);
+      var anchor=document.getElementById('status-line')||document.querySelector('header');
+      if(anchor)anchor.insertAdjacentElement('afterend',banner);else document.body.prepend(banner);
     }
     banner.textContent='New data published'+(u?' '+u.time+' '+u.zone:'')+' \u2014 tap to refresh';
   }
@@ -163,7 +179,8 @@
     if(typeof fetch!=='function'||isNaN(builtMs))return;
     lastCheck=Date.now();
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){
-      if(v&&v.generatedAt&&isNewer(D.generatedAt,v.generatedAt))showBanner(v.generatedAt);
+      if(isNewerSnapshot(D,v))showBanner(v.generatedAt);
+      else if(v&&banner){banner.remove();banner=null;}
     }).catch(function(){});
   }
   // ---- page-wide sweep: leftover UTC text becomes UK time ----

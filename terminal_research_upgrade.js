@@ -43,12 +43,18 @@ function panelForRisk(){
  const quotes=new Map((D.quotes||[]).filter(q=>selected.has(q.symbol)).map(q=>[q.symbol,q]));
  const prices=new Map([...selected].map(sym=>[sym,[]]));
  const fx=new Map(),needed=new Set(['GBPUSD=X','GBPEUR=X','USDJPY=X','USDINR=X']);
+ function readSeries(){
+  fx.clear();for(const rows of prices.values())rows.length=0;
  for(const row of D.history||[]){
    if(!needed.has(row.symbol)||!(Number(row.close)>0)||!/^\d{4}-\d{2}-\d{2}$/.test(row.date||''))continue;
    if(!fx.has(row.symbol))fx.set(row.symbol,[]);
    fx.get(row.symbol).push({date:row.date,p:Number(row.close)});
  }
  for(const list of fx.values())list.sort((a,b)=>a.date.localeCompare(b.date));
+ for(const row of D.history||[]){const a=prices.get(row.symbol);if(!a)continue;const p=Number(row.close);if(Number.isFinite(p)&&p>0&&/^\d{4}-\d\d-\d\d$/.test(row.date||''))a.push({date:row.date,p});}
+ for(const a of prices.values())a.sort((x,y)=>x.date.localeCompare(y.date));
+ }
+ readSeries();
  const fxOn=(symbol,date)=>{
    const rows=fx.get(symbol)||[],row=[...rows].reverse().find(x=>x.date<=date);
    if(!row)return null;
@@ -65,8 +71,6 @@ function panelForRisk(){
    if(ccy==='INR'){const rate=fxOn('USDINR=X',date);return dollar&&rate?price/(dollar*rate):null;}
    return null;
  }
- for(const row of D.history||[]){const a=prices.get(row.symbol);if(!a)continue;const p=Number(row.close);if(Number.isFinite(p)&&p>0&&/^\d{4}-\d\d-\d\d$/.test(row.date||''))a.push({date:row.date,p});}
- for(const a of prices.values())a.sort((x,y)=>x.date.localeCompare(y.date));
  function metrics(arr,years){
    if(arr.length<years*155)return null;
    const last=arr[arr.length-1],target=new Date(last.date+'T12:00:00Z');target.setUTCFullYear(target.getUTCFullYear()-years);
@@ -102,7 +106,8 @@ function panelForRisk(){
   const note=document.getElementById('mt-risk-note');note.textContent=(inGBP?'Returns and risk in sterling using dated exchange rates. Missing FX means unavailable.':'Returns and risk in each market’s quoted currency.')+' '+years+' year'+(years>1?'s':'')+'. THESE ARE PRICE INDICES: dividends are excluded. No unsupported total-return estimates are substituted.';
  }
  document.getElementById('mt-risk-period').addEventListener('change',paint);
- document.getElementById('mt-risk-currency').addEventListener('change',paint);paint();
+ document.getElementById('mt-risk-currency').addEventListener('change',paint);
+ window.addEventListener('mt-data-loaded',()=>{readSeries();paint();});paint();
 }
 function setupQuality(){
  const panel=document.getElementById('quality-panel');if(!panel)return;

@@ -21,7 +21,9 @@ SCAN = """() => {const out=[],t1132=[],t1232=[];const w=document.createTreeWalke
 def run(playwright, summer):
     html = SOURCE
     if summer:
-        html = html.replace('2026-11-05 16:30 UTC', '2026-07-01 11:32 UTC')
+        # An explicit disposable probe works with both demo and dated production
+        # snapshots; do not rely on one old demo quote still being present.
+        html = html.replace('</body>', '<span id="summer-origin-fixture">2026-07-01 11:32 UTC</span></body>')
         html = re.sub(r'"generatedAt": ?"[^"]*"', '"generatedAt":"2026-07-01 11:40 UTC"', html)
     executable = os.environ.get('CHROMIUM_EXECUTABLE')
     browser = playwright.chromium.launch(**({'executable_path': executable} if executable else {}),
@@ -29,7 +31,8 @@ def run(playwright, summer):
     page = browser.new_page(viewport={'width': 1300, 'height': 1600})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.route('http://localhost:8765/**', lambda route: route.fulfill(body=html, content_type='text/html'))
+    # Auxiliary JSON must not receive another copy of the full HTML snapshot.
+    page.route('http://localhost:8765/**', lambda route: route.fulfill(body=html, content_type='text/html') if route.request.resource_type=='document' else route.abort())
     if summer:
         page.clock.install(time='2026-07-01T12:00:00Z')
     page.goto('http://localhost:8765/', wait_until='domcontentloaded', timeout=120000)

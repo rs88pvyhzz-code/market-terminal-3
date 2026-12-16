@@ -81,6 +81,7 @@ jobs:
       - name: Browser verification of actual live payload
         run: |
           python tests/run_browser.py --live terminal.html
+          python tests/review_fixes_browser.py terminal.html
           python tests/deferred_delivery_browser.py terminal.html
       - name: Upload actual terminal and source diagnostics for review
         if: always()

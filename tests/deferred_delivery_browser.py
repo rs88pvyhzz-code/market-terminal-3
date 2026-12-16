@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from deferred_site import publish,extract
 from playwright.sync_api import sync_playwright
-audit_time=int(time.time()*1000)
+audit_time=int(time.time())
 def briefing_text(page):
  # Wait for scheduled layout/source-date painting, keeping every displayed fact
  # in the comparison. Fast CI can observe aria-selected before the next frame.
@@ -55,6 +55,15 @@ with sync_playwright() as p:
   assert page.locator('#view-overview').is_visible()
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
   initial_overview=briefing_text(page)
+  # First research use restores only the selected company, peers and required
+  # FX/benchmark series; diagnostics below must still restore the full snapshot.
+  page.evaluate("location.hash='peer-panel'")
+  page.wait_for_function('document.querySelector("#tab-companies").getAttribute("aria-selected")==="true"',timeout=120000)
+  scope=page.evaluate('MT_DEFERRED.status()')
+  assert len(scope['companySymbols'])<=4,scope
+  if len(manifest['companies'])>10:assert len(scope['companySymbols'])<len(manifest['companies'])
+  assert len(scope['historySymbols'])<=10,scope
+  page.locator('#tab-overview').dispatch_event('click')
   # A later navigation must win while downloads are pending.
   page.locator('#tab-fx').dispatch_event('click');page.locator('#tab-overview').dispatch_event('click')
   page.evaluate("MT_DEFERRED.ensure('fx')")

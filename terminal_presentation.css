@@ -863,7 +863,7 @@ details.period-dates .time-box{margin-top:7px}
 #status-line.sl-warn::before{background:#ffa028}
 #status-line.sl-old{color:#ff8b8b;border-color:#612a2a}
 #status-line.sl-old::before{background:#ff6b6b}
-#update-banner{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10000;max-width:92vw;padding:11px 18px;border:0;border-radius:24px;background:#1f7a4d;color:#fff;font:600 14px/1.3 var(--reading-sans,-apple-system,sans-serif);box-shadow:0 4px 18px rgba(0,0,0,.45);cursor:pointer}
+#update-banner{position:static;display:block;justify-self:start;width:fit-content;max-width:100%;margin:4px 0;padding:9px 12px;border:0;border-radius:6px;background:#1f7a4d;color:#fff;font:600 13px/1.35 var(--reading-sans,-apple-system,sans-serif);cursor:pointer}
 
 /* Phone scrolling: keep the main navigation, let selected-record banners flow.
    The iPad/desktop layout and table widths are unchanged. */
@@ -904,3 +904,25 @@ details.period-dates .time-box{margin-top:7px}
 .sector-bench .sb-value{font:600 20px/1.25 var(--font,ui-monospace,Menlo,monospace)}
 .sector-bench .sb-sub{font:12px/1.4 var(--reading-sans,-apple-system,sans-serif);color:#8b93a1}
 #sector-rows td.sector-vs-index{opacity:.72}
+
+/* Financial values remain intact on phones; regional spans follow visible columns. */
+#workspace-stage #etf-tracker-panel .etf-table :is(th,td):not(:first-child){
+ white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;
+}
+@media(max-width:600px){
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):first-child{width:29%!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(6),
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(8),
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(9),
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(10){width:16%!important;text-align:right!important;font-size:11px!important;padding:7px 2px!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(11){width:7%!important;text-align:center!important;font-size:10px!important;padding:7px 0!important;letter-spacing:0!important}
+}
+@media(max-width:370px){
+ #workspace-stage #etf-tracker-panel .etf-table{min-width:0!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(n+6):nth-child(-n+10){font-size:10px!important;padding:7px 1px!important}
+}
+
+@media(min-width:601px) and (max-width:1100px){
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n):nth-child(2){width:7%!important}
+ #workspace-stage #etf-tracker-panel .etf-table :is(th,td):nth-child(n+6):nth-child(-n+10){width:10.4%!important;text-align:right!important;font-size:11px!important;padding:7px 2px!important}
+}
