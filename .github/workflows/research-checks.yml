@@ -44,6 +44,7 @@ jobs:
       - name: Browser regression with sourced fixtures
         run: |
           python tests/run_browser.py --demo /tmp/research-demo.html
+          python tests/review_fixes_browser.py /tmp/research-demo.html
           python tests/deferred_delivery_browser.py /tmp/research-demo.html
       - name: Upload review screenshots
         uses: actions/upload-artifact@v4

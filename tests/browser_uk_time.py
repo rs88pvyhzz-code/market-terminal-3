@@ -21,7 +21,9 @@ SCAN = """() => {const out=[],t1132=[],t1232=[];const w=document.createTreeWalke
 def run(playwright, summer):
     html = SOURCE
     if summer:
-        html = html.replace('2026-11-05 16:30 UTC', '2026-07-01 11:32 UTC')
+        # An explicit disposable probe works with both demo and dated production
+        # snapshots; do not rely on one old demo quote still being present.
+        html = html.replace('</body>', '<span id="summer-origin-fixture">2026-07-01 11:32 UTC</span></body>')
         html = re.sub(r'"generatedAt": ?"[^"]*"', '"generatedAt":"2026-07-01 11:40 UTC"', html)
     executable = os.environ.get('CHROMIUM_EXECUTABLE')
     browser = playwright.chromium.launch(**({'executable_path': executable} if executable else {}),

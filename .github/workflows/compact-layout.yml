@@ -40,6 +40,7 @@ jobs:
           python tests/browser_market_tables.py /tmp/compact-demo.html
           python tests/browser_layout.py /tmp/compact-demo.html
           python tests/browser_mobile_scroll.py /tmp/compact-demo.html
+          python tests/review_fixes_browser.py /tmp/compact-demo.html
           python tests/deferred_delivery_browser.py /tmp/compact-demo.html
           python tests/browser_uk_time.py /tmp/compact-demo.html
           python tests/browser_release212.py /tmp/compact-demo.html
@@ -58,6 +59,7 @@ jobs:
           python tests/browser_layout.py /tmp/compact-production.html
           python tests/browser_mobile_scroll.py /tmp/compact-production.html
           python tests/browser_treasury_scroll.py /tmp/compact-production.html
+          python tests/review_fixes_browser.py /tmp/compact-production.html
           python tests/deferred_delivery_browser.py /tmp/compact-production.html
       - name: Review screenshots
         if: always()

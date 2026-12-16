@@ -403,6 +403,11 @@ setInterval(()=>{try{markPulseSessions()}catch(e){}},60000);
 // ETF Trackers: catalogue counts belong in Data Quality; tidy duplicated or hedged labels.
 function tidyEtf(){
   const panel=$L('etf-tracker-panel');if(!panel)return;
+  const table=panel.querySelector('.etf-table');
+  if(table?.getClientRects().length){
+    const count=[...table.tHead.rows[0].cells].filter(c=>getComputedStyle(c).display!=='none').length;
+    for(const cell of table.querySelectorAll('tr.etf-geo-group > th'))if(cell.colSpan!==count)cell.colSpan=count;
+  }
   const stats=$L('etf-stats'),quality=$L('mt-other-audits')||$L('view-quality');
   if(stats&&quality&&!quality.contains(stats)){
     const box=$L('layout-etf-coverage')||document.createElement('section');
@@ -929,7 +934,7 @@ setTimeout(applyLayout,150);
    if(nativeScroll||right<=left||bottom<=top+height)continue;
    const originals=[...head.querySelectorAll('th,td')];
    const cells=originals.map(source=>{const style=getComputedStyle(source),r=source.getBoundingClientRect(),styles={};
-    for(const key of ['display','font','color','padding','textAlign','letterSpacing','whiteSpace','borderBottom'])styles[key]=style[key];
+    for(const key of ['display','font','color','padding','textAlign','letterSpacing','whiteSpace','overflowWrap','wordBreak','borderBottom'])styles[key]=style[key];
     return {styles,width:r.width};
    });
    active.add(table);paint.push({table,head,signature:head.innerHTML,originals,cells,left,right,width:rect.width,offset:rect.left-left,top});
