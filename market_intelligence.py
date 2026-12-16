@@ -275,6 +275,17 @@ def parse_ons_upcoming(raw,today=None):
         out.append({'date':date,'region':'UK','title':title[:180],'url':link,'source':'ONS','time':'See official release'})
     return sorted(out,key=lambda x:x['date'])
 
+def _feed_note(raw):
+    """Say what an iCalendar download held, so an empty schedule can be told apart from a blocked or changed feed."""
+    text=raw.decode('utf-8-sig',errors='replace') if isinstance(raw,bytes) else str(raw)
+    if 'BEGIN:VCALENDAR' not in text[:2000]:
+        return 'response is not a calendar: '+re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',text[:400])).strip()[:60]
+    dates=sorted(re.findall(r'^DTSTART[^:\n]*:(\d{8})',text.replace('\r\n','\n'),re.M))
+    if not dates:return 'calendar has no dated events'
+    last=dates[-1]
+    return f'feed holds {len(dates)} events, latest dated {last[:4]}-{last[4:6]}-{last[6:]}'
+
+
 def parse_bls_ics(raw,today=None):
     """Extract dated US macro events from BLS's official iCalendar feed."""
     import html
@@ -436,7 +447,7 @@ def collect_calendar(core,opts):
                 row['recovered']=bool(opts.offline or 'stale cache' in msg)
 
             out.extend(rows);n_cached+=int(c)
-            if not rows:warnings.append(name+' calendar: no future dated releases verified')
+            if not rows:warnings.append(name+' calendar: no future dated releases verified'+(' ('+_feed_note(raw)+')' if name=='BLS' else ''))
             if 'stale cache' in msg:warnings.append(name+' calendar: stale cached schedule')
         except Exception as e:warnings.append(name+' calendar: '+str(e)[:120])
     unique={}
