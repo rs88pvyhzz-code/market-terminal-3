@@ -1,6 +1,6 @@
 {
   "basis": "Pre-change formulas at commit 8cfd846, actual DMO 9 November prices. Regression-only, never live inputs.",
-  "modelSHA256": "1584472d492d661ee03b36b055031d4d5db27e8446091dfbb833e31091ece0ed",
+  "modelSHA256": "b246b99b7e91ecbc611d649288d768f3b5f18864308dbfc1af267e4eedf70ac5",
   "rows": [
     {
       "isin": "GB00BL6C7720",

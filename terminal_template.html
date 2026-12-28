@@ -3953,13 +3953,14 @@ function giltMonths(date,delta){const y=date.getUTCFullYear(),m=date.getUTCMonth
 // Settlement: market trades T+1 business day; DMO Purchase & Sale Service prices settle T+3
 // (verified: DMO dirty-minus-clean reconciles exactly to T+3 accrued interest).
 // UK conventions: actual/actual coupon periods;
-// ex-dividend 7 business days before each coupon (bank holidays not modelled).
-function giltBizAdd(date,n){const d=new Date(date.valueOf()),step=n<0?-1:1;let left=Math.abs(n);
-  while(left>0){d.setUTCDate(d.getUTCDate()+step);const w=d.getUTCDay();if(w!==0&&w!==6)left--;}return d;}
+// ex-dividend 7 business days before each coupon. Bank holidays are those in uk_bank_holidays.json.
+const UK_BANK_HOLIDAYS=new Set(["2025-01-01","2025-04-18","2025-04-21","2025-05-05","2025-05-26","2025-08-25","2025-12-25","2025-12-26","2026-01-01","2026-04-03","2026-04-06","2026-05-04","2026-05-25","2026-08-31","2026-12-25","2026-12-28","2027-01-01","2027-03-26","2027-03-29","2027-05-03","2027-05-31","2027-08-30","2027-12-27","2027-12-28","2028-01-03","2028-04-14","2028-04-17","2028-05-01","2028-05-29","2028-08-28","2028-12-25","2028-12-26"]);
+function giltBizAdd(date,n,uk=true){const d=new Date(date.valueOf()),step=n<0?-1:1;let left=Math.abs(n);
+  while(left>0){d.setUTCDate(d.getUTCDate()+step);const w=d.getUTCDay();if(w!==0&&w!==6&&!(uk&&UK_BANK_HOLIDAYS.has(d.toISOString().slice(0,10))))left--;}return d;}
 function giltCashflows(b,valuationDate,dmoQuote=false){
   const today=valuationDate||(D.generatedAt||'').slice(0,10),trade=giltDay(today),maturity=giltDay(b.maturity);
   if(!trade||!maturity)return null;
-  const settle=giltBizAdd(trade,dmoQuote?3:1);if(settle>=maturity)return null;
+  const settle=giltBizAdd(trade,dmoQuote?3:1,!b.cusip);if(settle>=maturity)return null;
   const day=24*3600*1000,c=b.coupon/2,dates=[];let d=maturity;
   for(let i=0;i<160&&d>settle;i++){dates.push(d);d=giltMonths(d,-6);}
   if(!dates.length)return null;
