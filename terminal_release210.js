@@ -29,7 +29,7 @@ r24Snapshot=function(){
    const rows=(D.us_rates||[]).filter(x=>isReal(x.DGS10));
    const cur=rows.at(-1),prior=rows.at(-2);
    tile.append(el('strong','',cur?fmt(cur.DGS10,2)+'%':'Unavailable'),
-     el('div','mini',cur&&prior?fmt((cur.DGS10-prior.DGS10)*100,1)+' bp since '+prior.date:'Change unavailable'),
+     el('div','mini',cur&&prior?(cur.DGS10>prior.DGS10?'+':'')+fmt((cur.DGS10-prior.DGS10)*100,1)+' bp since '+prior.date:'Change unavailable'),
      el('div','mini',cur?.date||'Date unavailable'));
   }else{
    tile.append(el('strong','',q?fmt(q.price,kind==='fx'?4:q.price<100?2:1):'Unavailable'),
@@ -41,20 +41,17 @@ r24Snapshot=function(){
  host.dataset.count=String(host.children.length);
  // Published official yield observations can lag the prior UK/US business day.
  // Do not silently present Friday's official yield as Monday's closing yield.
- const latestUK=(D.uk_rates||[]).filter(r=>Number.isFinite(Number(r.gilt10y))).at(-1);
- const latestUS=(D.us_rates||[]).filter(r=>Number.isFinite(Number(r.DGS10))).at(-1);
- const stamp=String(D.generatedAt||'').slice(0,10),expected=new Date(stamp+'T12:00:00Z');
- if(Number.isFinite(expected.valueOf())){
-   expected.setUTCDate(expected.getUTCDate()-1);
-   while([0,6].includes(expected.getUTCDay()))expected.setUTCDate(expected.getUTCDate()-1);
- }
- const expectedDate=Number.isFinite(expected.valueOf())?expected.toISOString().slice(0,10):'';
+ const latestUK=(D.uk_rates||[]).filter(r=>isReal(r.gilt10y)).at(-1);
+ const latestUS=(D.us_rates||[]).filter(r=>isReal(r.DGS10)).at(-1);
+ const stamp=String(D.generatedAt||'').slice(0,10);
+ const closed=window.MT_FRESH?.closed||(t=>[0,6].includes(new Date(t).getUTCDay()));
+ const priorDay=uk=>{let t=Date.parse(stamp+'T12:00:00Z');if(!Number.isFinite(t))return '';do t-=864e5;while(closed(t,uk));return new Date(t).toISOString().slice(0,10);};
  let lag=$r('r210-official-yield-lag');
  if(!lag){lag=el('p','note r210-official-yield-lag');lag.id='r210-official-yield-lag';host.after(lag);}
- const lagged=[['BoE UK 10Y spot',latestUK?.date],['US 10Y Treasury',latestUS?.date]]
-  .filter(([,date])=>!date||expectedDate&&date<expectedDate);
+ const lagged=[['BoE UK 10Y spot',latestUK?.date,priorDay(true)],['US 10Y Treasury',latestUS?.date,priorDay(false)]]
+  .filter(([,date,due])=>!date||due&&date<due);
  lag.textContent=lagged.length?'Official yield release lag: '+lagged.map(([name,date])=>name+' '+(date||'unavailable')).join(' · ')+
-  '. Prior business day '+(expectedDate||'unknown')+' not yet available in this verified source. DMO individual gilt prices are a separate data feed.':'';
+  '. DMO individual gilt prices are a separate data feed.':'';
  lag.hidden=!lagged.length;
  const existing=$r('r210-snapshot-note');
  if(!existing){

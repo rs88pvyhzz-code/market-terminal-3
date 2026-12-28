@@ -10,7 +10,13 @@
   var POLL_MS=5*60*1000,TICK_MS=30*1000,LATE_MIN=45;
   function day(v){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v||'');return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null;}
   function latest(list,pick){var best=null;(list||[]).forEach(function(x){var t=day(pick(x));if(t!==null&&(best===null||t>best))best=t;});return best;}
-  function businessDays(from,to){var n=0;for(var t=from;t<to;t+=864e5){var w=new Date(t+864e5).getUTCDay();if(w!==0&&w!==6)n++;}return n;}
+  // UK bank holidays from uk_bank_holidays.json (test_gilt_holidays.py keeps the two in step).
+  var UK_BANK_HOLIDAYS=["2025-01-01","2025-04-18","2025-04-21","2025-05-05","2025-05-26","2025-08-25","2025-12-25","2025-12-26","2026-01-01","2026-04-03","2026-04-06","2026-05-04","2026-05-25","2026-08-31","2026-12-25","2026-12-28","2027-01-01","2027-03-26","2027-03-29","2027-05-03","2027-05-31","2027-08-30","2027-12-27","2027-12-28","2028-01-03","2028-04-14","2028-04-17","2028-05-01","2028-05-29","2028-08-28","2028-12-25","2028-12-26"];
+  // Christmas Day and New Year's Day close every market here; the rest close London only.
+  function closed(t,uk){var d=new Date(t),w=d.getUTCDay(),s=d.toISOString().slice(0,10);
+    return w===0||w===6||/-(12-25|01-01)$/.test(s)||!!uk&&UK_BANK_HOLIDAYS.indexOf(s)>-1;}
+  function businessDays(from,to,uk){var n=0;for(var t=from;t<to;t+=864e5)if(!closed(t+864e5,uk))n++;return n;}
+  function quoteUK(q){return /\.L$|^\^FT/.test(q.symbol||'');}
   // '2026-12-08 11:32 UTC' or an ISO string -> milliseconds (UTC), NaN if unreadable
   function parseStamp(v){var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(v||''));return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):NaN;}
   // milliseconds -> UK wall-clock pieces (GMT in winter, BST in summer)
@@ -39,9 +45,9 @@
   function sourceRows(D){
     return [
       ['Prices',latest(D.quotes,function(x){return x.asOf;}),1,3],
-      ['Gilts',latest(D.gilts,function(x){return x.asOf;}),1,3],
+      ['Gilts',latest(D.gilts,function(x){return x.asOf;}),1,3,true],
       ['US Treasuries',latest(D.us_treasuries,function(x){return x.asOf;}),2,4],
-      ['UK spot curve',latest(D.uk_rates,function(x){return Number.isFinite(x.gilt10y)?x.date:null;}),3,6],
+      ['UK spot curve',latest(D.uk_rates,function(x){return Number.isFinite(x.gilt10y)?x.date:null;}),3,6,true],
       ['US curve',latest(D.us_rates,function(x){return Number.isFinite(x.DGS10)?x.date:null;}),2,4],
       ['News',latest(D.news,function(x){return x.published;}),2,5]
     ];
@@ -55,10 +61,10 @@
     var behind=[],rows=sourceRows(D);
     rows.forEach(function(r){
       if(r[1]===null){behind.push({name:r[0],level:'old',note:'unavailable'});return;}
-      var age=businessDays(r[1],now),level=age<=r[2]?'ok':age<=r[3]?'warn':'old';
+      var age=businessDays(r[1],now,r[4]),level=age<=r[2]?'ok':age<=r[3]?'warn':'old';
       var note=shortDate(r[1]);
       if(r[0]==='Prices'){
-        var lagged=(D.quotes||[]).filter(function(q){var t=day(q.asOf);return t===null||businessDays(t,now)>r[2];}).length;
+        var lagged=(D.quotes||[]).filter(function(q){var t=day(q.asOf);return t===null||businessDays(t,now,quoteUK(q))>r[2];}).length;
         if(lagged){note=lagged+' quote'+(lagged===1?'':'s')+' older or missing';if(level==='ok')level='warn';}
       }
       if(level!=='ok')behind.push({name:r[0],level:level,note:note});
@@ -109,7 +115,7 @@
   }
   // Everything else that says UTC on the page: timestamps get UK time and a zone name, "(UTC)" headings say "(UK time)".
   function ukSweepText(t){return ukFromUtcText(t,true).replace(/\(UTC\)/g,'(UK time)');}
-  var api={parseStamp:parseStamp,ukStamp:ukStamp,ageText:ageText,pageState:pageState,summarise:summarise,isNewer:isNewer,isNewerSnapshot:isNewerSnapshot,ukFromUtcText:ukFromUtcText,ukIsoFromUtcText:ukIsoFromUtcText,ukSweepText:ukSweepText,TZ:TZ};
+  var api={parseStamp:parseStamp,ukStamp:ukStamp,ageText:ageText,pageState:pageState,summarise:summarise,closed:closed,isNewer:isNewer,isNewerSnapshot:isNewerSnapshot,ukFromUtcText:ukFromUtcText,ukIsoFromUtcText:ukIsoFromUtcText,ukSweepText:ukSweepText,TZ:TZ};
   if(typeof window!=='undefined')window.MT_FRESH=api;
   var D=window.MT_DATA;if(!D)return;
   var now=day(new Date().toISOString());
@@ -126,12 +132,12 @@
     host.textContent='';
     rows.forEach(function(r){
       if(r[1]===null){var missing=document.createElement('span');missing.className='fresh-old';missing.textContent=r[0]+' unavailable';host.appendChild(missing);return;}
-      var age=businessDays(r[1],now),level=age<=r[2]?'ok':age<=r[3]?'warn':'old';
+      var age=businessDays(r[1],now,r[4]),level=age<=r[2]?'ok':age<=r[3]?'warn':'old';
       var s=document.createElement('span');s.className='fresh-'+level;
       s.textContent=r[0]+' '+new Date(r[1]).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
       s.title=r[0]+': latest observation '+new Date(r[1]).toISOString().slice(0,10)+' ('+age+' business day'+(age===1?'':'s')+' old at viewing time). Website refresh: '+(D.generatedAt||'unavailable')+'; source observation dates are independent.';
       if(r[0]==='Prices'){
-        var lagged=(D.quotes||[]).filter(function(q){var t=day(q.asOf);return t===null||businessDays(t,now)>r[2];}).length;
+        var lagged=(D.quotes||[]).filter(function(q){var t=day(q.asOf);return t===null||businessDays(t,now,quoteUK(q))>r[2];}).length;
         var recovered=(D.quotes||[]).filter(function(q){return /stale|failed/i.test(q.cacheDetail||'');}).length;
         if(lagged)s.textContent+=' · '+lagged+' older/missing';
         if(recovered)s.textContent+=' · '+recovered+' recovered';

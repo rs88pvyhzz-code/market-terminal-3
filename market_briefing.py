@@ -195,6 +195,8 @@ def enrich(payload):
         if q.get('price') is None or date is None or (now-date).days>THRESHOLDS['criticalMaxAgeDays']:unavailable.append(symbol)
     for series,key,label in [('uk_rates','gilt10y','UK10Y'),('us_rates','DGS10','US10Y')]:
         dates=[timestamp(x.get('date')) for x in payload.get(series,[]) if isinstance(x.get(key),(int,float)) and timestamp(x.get('date'))]
+        # The UK 10Y on the page comes from DMO gilt prices; the BoE curve is published days later.
+        if label=='UK10Y':dates+=[timestamp(g.get('asOf')) for g in payload.get('gilts') or [] if timestamp(g.get('asOf'))]
         if not dates or (now-max(dates)).days>THRESHOLDS['criticalMaxAgeDays']:unavailable.append(label)
     if unavailable:alerts.insert(0,{'title':'Critical quote coverage: '+', '.join(unavailable),'detail':'Missing or older than the configured calendar-day tolerance. See Data Quality.','date':payload.get('generatedAt'),'kind':'Coverage'})
     for series,key,label in [('uk_rates','gilt10y','UK 10Y'),('us_rates','DGS10','US 10Y'),('eu_rates','eur10y','Euro-area 10Y')]:

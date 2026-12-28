@@ -163,8 +163,8 @@ function r24Snapshot(){
     tile.type='button';tile.setAttribute('aria-label','Open '+(symbol==='^VIX'?'VIX':label));tile.onclick=()=>symbol==='UK10'?activateWorkspace('bonds'):marketInstrument(symbol);
     tile.append(el('div','lab',label+(symbol==='BZ=F'&&q?.currency?' · '+q.currency:'')));
     if(symbol==='UK10'){const dmo=r24DmoTenYear(),ind=D.ukGilt10yIndicative;
-      if(dmo)tile.append(el('strong','',fmt(dmo.ytm,2)+'%'),el('div','mini',dmo.changeBp!=null?fmt(dmo.changeBp,1)+' bp since '+dmo.priorDate:'Change unavailable'),el('div','mini','DMO '+dmo.date+' · '+dmo.gilt.name));
-      else tile.append(el('strong','',last?fmt(last.gilt10y,2)+'%':'Unavailable'),el('div','mini',last&&prior?fmt((last.gilt10y-prior.gilt10y)*100,1)+' bp since '+prior.date:'Change unavailable'),el('div','mini',last?'BoE spot '+last.date:'Date unavailable'));
+      if(dmo)tile.append(el('strong','',fmt(dmo.ytm,2)+'%'),el('div','mini',dmo.changeBp!=null?(dmo.changeBp>0?'+':'')+fmt(dmo.changeBp,1)+' bp since '+dmo.priorDate:'Change unavailable'),el('div','mini','DMO '+dmo.date+' · '+dmo.gilt.name));
+      else tile.append(el('strong','',last?fmt(last.gilt10y,2)+'%':'Unavailable'),el('div','mini',last&&prior?(last.gilt10y>prior.gilt10y?'+':'')+fmt((last.gilt10y-prior.gilt10y)*100,1)+' bp since '+prior.date:'Change unavailable'),el('div','mini',last?'BoE spot '+last.date:'Date unavailable'));
       if(ind&&Number.isFinite(ind.value)){const t=Date.parse(ind.time||ind.retrievedAt),when=Number.isFinite(t)?new Date(t).toLocaleString('en-GB',{timeZone:'Europe/London',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'time unknown';
         const line=el('div','mini r24-indicative','Indicative '+fmt(ind.value,3)+'% · CNBC '+when);line.title=ind.status||'Indicative intraday quote; unofficial';tile.append(line);}}
     else tile.append(el('strong','',q?fmt(q.price,symbol==='GBPUSD=X'?4:2):'Unavailable'),el('div',q?.changePct>0?'pos':q?.changePct<0?'neg':'mini',q?pc(q.changePct):'Change unavailable'),el('div','mini',(symbol==='^VIX'?'Index points · ':'')+(q?.asOf||'Date unavailable')));
